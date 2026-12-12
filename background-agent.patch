@@ -1,0 +1,250 @@
+diff --git a/package/cairn/src/driver/observe.test.mjs b/package/cairn/src/driver/observe.test.mjs
+index 18183c5..17bd79d 100644
+--- a/package/cairn/src/driver/observe.test.mjs
++++ b/package/cairn/src/driver/observe.test.mjs
+@@ -209,6 +209,29 @@ test("captureScreenshot clips the currently visible scrolled viewport", async ()
+   }
+ });
+ 
++test("captureScreenshot subscribes to frames for the duration of the capture", async () => {
++  const restore = setOverrides({
++    async writeFile() {},
++  });
++  try {
++    await withCdpRuntime(async ({ sent }) => {
++      await captureScreenshot("/tmp/ego-browser-background-shot.png");
++      assert.deepEqual(
++        sent
++          .map((request) => request.method)
++          .filter((method) => /Screencast|captureScreenshot/.test(method)),
++        [
++          "Page.startScreencast",
++          "Page.captureScreenshot",
++          "Page.stopScreencast",
++        ],
++      );
++    });
++  } finally {
++    restore();
++  }
++});
++
+ test("captureScreenshot keeps CSS-pixel sizing when scale is explicit", async () => {
+   const restore = setOverrides({
+     async writeFile() {},
+diff --git a/package/cairn/src/driver/observe.ts b/package/cairn/src/driver/observe.ts
+index 3ff5aa0..dc4aadd 100644
+--- a/package/cairn/src/driver/observe.ts
++++ b/package/cairn/src/driver/observe.ts
+@@ -236,7 +236,23 @@ export async function captureScreenshotForSession(
+       };
+     }
+   }
+-  const result = await cdp("Page.captureScreenshot", params, sessionId);
++  // A background tab only produces the frame a capture waits for while
++  // something subscribes to its frames.
++  const subscribed = await cdp(
++    "Page.startScreencast",
++    { format: "jpeg", maxWidth: 16, maxHeight: 16 },
++    sessionId,
++  ).then(
++    () => true,
++    () => false,
++  );
++  let result;
++  try {
++    result = await cdp("Page.captureScreenshot", params, sessionId);
++  } finally {
++    if (subscribed)
++      await cdp("Page.stopScreencast", {}, sessionId).catch(() => {});
++  }
+   await mkdir(dirname(outputPath), { recursive: true });
+   await state.writeFile(outputPath, Buffer.from(result.data, "base64"));
+   return outputPath;
+diff --git a/package/cairn/src/linux/host.test.mjs b/package/cairn/src/linux/host.test.mjs
+index 9df28c9..d08caa2 100644
+--- a/package/cairn/src/linux/host.test.mjs
++++ b/package/cairn/src/linux/host.test.mjs
+@@ -98,6 +98,57 @@ test("target inventories and sessions cannot cross task or client boundaries", a
+       error_code: "EGO_POLICY_DENIED",
+     });
+ });
++test("headed Chrome keeps agent tabs in background windows and never activates them", async () => {
++  const { a, call, calls } = fixture();
++  const task = await call(a, "createTaskSpace", null, ["agent"]);
++  const first = (await call(a, "listTabs", task.id)).tabs[0].targetId;
++  const second = (await call(a, "createTab", task.id, ["about:blank"]))
++    .targetId;
++  const third = (
++    await call(a, "cdp", task.id, [
++      { method: "Target.createTarget", params: { url: "about:blank" } },
++    ])
++  ).targetId;
++  const creates = calls.filter((c) => c.method === "Target.createTarget");
++  assert.equal(creates.length, 3);
++  for (const { params } of creates) {
++    assert.equal(params.newWindow, true);
++    assert.equal(params.background, true);
++  }
++
++  await call(a, "cdp", task.id, [
++    { method: "Target.activateTarget", params: { targetId: second } },
++  ]);
++  const tabs = (await call(a, "listTabs", task.id)).tabs;
++  assert.deepEqual(
++    tabs.filter((t) => t.active).map((t) => t.targetId),
++    [second],
++  );
++  assert.ok([first, third].every((id) => tabs.some((t) => t.targetId === id)));
++  const { sessionId } = await call(a, "cdp", task.id, [
++    { method: "Target.attachToTarget", params: { targetId: second } },
++  ]);
++  await call(a, "cdp", task.id, [{ method: "Page.bringToFront", sessionId }]);
++  await call(a, "completeTaskSpace", task.id, [{ skipAuthSave: true }]);
++  assert.equal(
++    calls.some((c) =>
++      ["Target.activateTarget", "Page.bringToFront"].includes(c.method),
++    ),
++    false,
++  );
++});
++
++test("headless Chrome creates agent tabs without window options", async () => {
++  const { a, call, calls } = fixture(true);
++  const task = await call(a, "createTaskSpace", null, ["agent"]);
++  await call(a, "createTab", task.id, ["about:blank"]);
++  for (const { params } of calls.filter(
++    (c) => c.method === "Target.createTarget",
++  )) {
++    assert.equal(params.newWindow, undefined);
++    assert.equal(params.background, undefined);
++  }
++});
+ test("handoff blocks APIs and existing CDP sessions across clients until takeover", async () => {
+   const { a, b, call } = fixture();
+   const task = await call(a, "createTaskSpace", null, ["handoff"]);
+diff --git a/package/cairn/src/linux/host.ts b/package/cairn/src/linux/host.ts
+index 17b17f4..2f2a04f 100644
+--- a/package/cairn/src/linux/host.ts
++++ b/package/cairn/src/linux/host.ts
+@@ -914,6 +914,9 @@ export class LinuxHost {
+   get currentChromeId(): string {
+     return this.chromeContext.getStore()?.chromeId ?? DEFAULT_PROFILE;
+   }
++  private get agentTabsInOwnWindow(): boolean {
++    return !this.chrome.headless && this.chrome.shellMode !== "native";
++  }
+ 
+   constructor(
+     initialChrome: ChromeInstance,
+@@ -1707,7 +1710,7 @@ export class LinuxHost {
+       browserContextId: string;
+     },
+     url: string,
+-    options: { newWindow?: boolean } = {},
++    options: { newWindow?: boolean; background?: boolean } = {},
+   ): Promise<{ targetId: string }> {
+     const pending = this.pendingStorageHydration.get(space.id);
+     let urlOrigin: string | undefined;
+@@ -1857,9 +1860,11 @@ export class LinuxHost {
+       ...(space.isolation === "shared"
+         ? {}
+         : { browserContextId: space.browserContextId }),
+-      ...(options.newWindow && !this.chrome.headless
+-        ? { newWindow: true }
+-        : {}),
++      ...(options.background && this.agentTabsInOwnWindow
++        ? { newWindow: true, background: true }
++        : options.newWindow && !this.chrome.headless
++          ? { newWindow: true }
++          : {}),
+     });
+     if (space.isolation === "shared")
+       this.tabOwner.set(result.targetId, space.id);
+@@ -4282,6 +4287,9 @@ export class LinuxHost {
+           ...(space.isolation === "shared"
+             ? {}
+             : { browserContextId: space.browserContextId }),
++          ...(this.agentTabsInOwnWindow
++            ? { newWindow: true, background: true }
++            : {}),
+         });
+         if (space.isolation === "shared")
+           this.tabOwner.set(result.targetId, spaceId);
+@@ -4326,6 +4334,10 @@ export class LinuxHost {
+         await this.target(spaceId, targetId);
+         this.touchTab(targetId);
+         check();
++        if (method === "Target.activateTarget" && this.agentTabsInOwnWindow) {
++          this.active.set(spaceId, targetId);
++          return {};
++        }
+         const result = await this.chrome.bridge.call(method, {
+           targetId,
+           ...(method === "Target.attachToTarget" ? { flatten: true } : {}),
+@@ -4389,6 +4401,7 @@ export class LinuxHost {
+         `Unsupported task-scoped CDP method: ${method}`,
+       );
+     this.touchTab(session.targetId);
++    if (method === "Page.bringToFront" && this.agentTabsInOwnWindow) return {};
+     return this.chrome.bridge.call(method, params, sessionId);
+   }
+   private quotaStateFor(space: any) {
+@@ -6421,7 +6434,12 @@ export class LinuxHost {
+                 await this.applySpacePolicy(space).catch(() => {});
+                 const created = await this.chrome.bridge.call(
+                   "Target.createTarget",
+-                  { url: "about:blank" },
++                  {
++                    url: "about:blank",
++                    ...(this.agentTabsInOwnWindow
++                      ? { newWindow: true, background: true }
++                      : {}),
++                  },
+                 );
+                 if (created?.targetId) {
+                   this.targetChrome.set(created.targetId, targetProfile);
+@@ -6491,6 +6509,9 @@ export class LinuxHost {
+                   ...(space.isolation === "shared"
+                     ? {}
+                     : { browserContextId: space.browserContextId }),
++                  ...(this.agentTabsInOwnWindow
++                    ? { newWindow: true, background: true }
++                    : {}),
+                 },
+               );
+               initialTargetId = created?.targetId;
+@@ -6581,7 +6602,9 @@ export class LinuxHost {
+         const space = this.spaces.require(spaceId);
+         if (typeof args[0] !== "string") invalid("Tab URL must be a string");
+         await this.enforceQuota(spaceId, "tabs");
+-        return this.createBrowserTabTarget(space, args[0]);
++        return this.createBrowserTabTarget(space, args[0], {
++          background: true,
++        });
+       }
+       case "openAppWindow": {
+         const space = this.spaces.require(spaceId);
+@@ -6608,7 +6631,9 @@ export class LinuxHost {
+             return { targetId: appTarget.targetId, mode: "app" };
+           }
+         }
+-        const result = await this.createBrowserTabTarget(space, url);
++        const result = await this.createBrowserTabTarget(space, url, {
++          background: true,
++        });
+         return { targetId: result.targetId, mode: "browser" };
+       }
+       case "cdp": {
+@@ -6852,7 +6877,10 @@ export class LinuxHost {
+           tabs.find((t: any) => t.type === "page")?.targetId;
+         if (targetId) {
+           this.touchTab(targetId);
+-          await this.chrome.bridge.call("Target.activateTarget", { targetId });
++          if (!this.agentTabsInOwnWindow)
++            await this.chrome.bridge.call("Target.activateTarget", {
++              targetId,
++            });
+         }
+         await this.revoke(spaceId);
+         return this.spaces.completeTaskSpace(spaceId);

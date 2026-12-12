@@ -1,0 +1,41 @@
+{
+  "tooltip.title": "OmaSpaces (%1)",
+  "tooltip.unavailable": "Status ikke tilgængelig",
+  "tooltip.idle": "Ingen åbne Spaces",
+  "tooltip.waiting": {
+    "one": "%1 Space venter på dig",
+    "other": "%1 Spaces venter på dig"
+  },
+  "tooltip.agent": {
+    "one": "Agenten arbejder i %1 Space",
+    "other": "Agenten arbejder i %1 Spaces"
+  },
+  "tooltip.human": {
+    "one": "%1 Space er i dine hænder",
+    "other": "%1 Spaces er i dine hænder"
+  },
+  "tooltip.kept": {
+    "one": "%1 Space beholdt",
+    "other": "%1 Spaces beholdt"
+  },
+  "overview.new": "Nyt rum",
+  "overview.waiting": "Venter på dig",
+  "overview.human": "I dine hænder",
+  "overview.agent": "Agenten arbejder",
+  "overview.kept": "Gemt",
+  "overview.preview": "Ingen forhåndsvisning",
+  "overview.back": "Giv tilbage",
+  "overview.select": "Vælg",
+  "overview.choose": "Vælg et rum",
+  "overview.close": "Luk",
+  "overview.error": "Kunne ikke skifte. Prøv igen.",
+  "overview.temp": "Midlertidigt",
+  "overview.open": "Åbn Spaces",
+  "overview.settings": "Indstillinger for OmaSpaces",
+  "overview.pin": "Fastgør under sessionen",
+  "overview.unpin": "Frigør",
+  "overview.openWindow": "Åbn i et andet vindue",
+  "overview.confirm": "Luk rummet?",
+  "overview.return": "Giv tilbage til agenten",
+  "overview.limit": "Højst 8 rum"
+}

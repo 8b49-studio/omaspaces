@@ -1,0 +1,12 @@
+OmaSpaces on Omarchy uses headed Google Chrome on this Linux host.
+Use omaspaces nodejs, or ego-browser nodejs inside omaspaces run.
+Use profiles() and taskSpace(name, {profileId}) for an explicitly selected persistent profile.
+Spaces on the same local profile share sign-ins and site data. Use a unique name
+for each independent window. Omit profileId for disposable sessions.
+The desktop picker assigns Space 1, Space 2, etc. The CLI accepts omaspaces new
+or omaspaces new "" PROFILE_ID. Use omaspaces rename ID NAME to change the desktop
+label. Scripts still use the original task name or numeric ID.
+For human input call await task.handOff(). The user opens Super + Alt + B, takes the Space
+and presses Super + Alt + R in Chrome to hand it back. Wait with task.waitForControl({timeout: 300000}) or end
+the round. Never return control on the user's behalf. Resume by numeric id after confirmation.
+Finish with await task.finish({keep: []}). Existing Spaces stay open until closed or the host stops.

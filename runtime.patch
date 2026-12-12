@@ -1,0 +1,1273 @@
+diff --git a/package/cairn/skill-body/SKILL.md b/package/cairn/skill-body/SKILL.md
+index 880e432..46d7848 100644
+--- a/package/cairn/skill-body/SKILL.md
++++ b/package/cairn/skill-body/SKILL.md
+@@ -3,15 +3,11 @@ version: "2.2.1"
+ date: "2026-10-16"
+ ---
+
+-Experimental Linux: sandboxed Chrome, isolated task storage, no personal logins.
+-Tasks last until host exit/restart, build/configuration change or 30 minutes idle.
+-Handoff and retaining tabs on finish require a display; `ego-browser stop` discards
+-contexts. Snapshots cover the main document; native permission prompts are unsupported.
+-Setup and environment options: `references/install-linux.md` in the entry Skill.
++# OmaSpaces
+
+-# Cairn
+-
+-`cairn` is primary; `ego-browser` is a compatible alias.
++Run the examples with the scoped ego-browser command inside omaspaces run.
++Outside that environment use omaspaces nodejs. The system ego-browser command
++may target a completely different machine. The panel uses Super + Alt + B.
+
+ Call `help()` or `help("page.click")` to print signatures and uncommon options
+ of APIs named below; it prints by itself, so do not wrap it in `console.log`.
+@@ -97,8 +93,9 @@ JavaScript in `page.evaluate()`; do not import Playwright or launch another
+ browser.
+
+ The runtime uses ESM; load local files with dynamic imports such as
+-`await import("node:fs/promises")` and absolute paths. The script does not
+-inherit your shell environment, so write every input into it.
++`await import("node:fs/promises")` and absolute paths. The local Node.js
++script can read exported variables through `process.env`. Read only the
++inputs needed for the task. Keep credentials out of page code and logs.
+
+ The API is not Playwright, even where names and options look similar. Use only
+ the TaskSpace, Page, FileChooser, mouse, and keyboard APIs listed here. Do not
+@@ -135,9 +132,14 @@ and diagnose the CLI or installation only if it fails.
+ - Reuse a Page with `goto()` instead of opening a new Page for every URL.
+ - All time values are milliseconds.
+
+-Do not inspect or select profiles unless the user explicitly requests a
+-particular Ego Lite profile. A `profileId` applies only when creating a space;
+-use `help("profiles")` for the exact workflow.
++If the user or browser operator selected a profile for this task, look up
++its exact ID with `await profiles()` and pass it to `taskSpace(name, {profileId})`
++when creating the space. If it is unavailable, report it and keep the
++selected profile. Without a selected profile, omit `profileId`
++for a disposable session. Resume an existing space by ID.
++Several Spaces can use the same local profile. Each has its own window, tabs
++and handoff. They share signed-in sessions and site data, including sign-out.
++Use a distinct task name for new work. Leave sign-in and MFA to the user.
+
+ Supported TaskSpace API:
+
+@@ -205,7 +207,7 @@ Prefer Agent-OS tools over manual `snapshot()` + `click()`/`fill()` loops:
+ - `page.sense({ profile?, autoDismiss? })`: single-pass perception returning archetype, obstacles, forms, APIs, safety warnings (prompt injection, human gates), and a bounded digest (`lite` ~450, `balanced` ~1200, `pro` ~3000 tokens).
+ - `page.extract({ mode?, fields?, paginate? })`: API-first, JSON-LD, table, card, or clean article extraction with pagination and deduplication.
+ - `page.discoverApis()` / `page.queryApi({ pattern, pick?, where?, limit? })`: rank and slice SPA JSON responses without analytics noise.
+-- `page.smartFill({ data, submit?, autoDismiss?, verify? })` and `page.act({ intent, autoDismiss?, verify? })`: clear safe overlays, fuzzy-match fields, and verify post-conditions.
++- `page.smartFill({ data, submit?, autoDismiss?, verify? })` and `page.actIntent({ kind, target?, intent?, value?, autoDismiss?, verify? })`: clear safe overlays, fuzzy-match fields, and verify post-conditions.
+ - `page.runPlaybook({ id, params? })`, `task.parallel({ urls, mode? })`, and `page.diagnose()`: replay compiled flows, run bounded parallel URL reads, and catch stuck loops or human gates (`handoff`).
+
+ ### Network-first extraction
+@@ -471,7 +473,7 @@ browser semantics.
+ Begin the first script of each reply by choosing the space. A new goal gets a
+ new space. A user message that continues an earlier goal, such as a further
+ question, a correction, or a request to continue, continues in that goal's
+-space if it still exists, whatever state your last reply left it in:
++space if it still exists. Check ownership before resuming.
+
+ ```js
+ const SPACE_ID = 7; // printed by your last reply about this goal; null for a new goal
+@@ -479,14 +481,12 @@ const entry =
+   SPACE_ID === null
+     ? undefined
+     : (await listTaskSpaces()).find((s) => s.id === SPACE_ID);
+-const task = !entry
+-  ? await taskSpace("descriptive goal name") // new goal, or the earlier space was closed
+-  : entry.ownership === "user"
+-    ? await claimTaskSpace(SPACE_ID) // you finished it with kept Pages
+-    : entry.ownership === "agentDelegatedToUser"
+-      ? await takeOverTaskSpace(SPACE_ID) // control is with the user
+-      : await taskSpace(SPACE_ID); // still in your control
+-// After a claim, no tab has a label yet: adopt the tab you kept.
++if (SPACE_ID !== null && !entry) throw Error("The earlier Space is unavailable");
++if (entry?.ownership === "agentDelegatedToUser") throw Error("Wait for the user to hand back control");
++if (entry?.ownership === "user") throw Error("Ask before reclaiming kept tabs");
++const task = entry
++  ? await taskSpace(SPACE_ID)
++  : await taskSpace("descriptive goal name"); // pass {profileId} if selected
+ const page =
+   (await task.pages())[0] ?? (await task.adopt((await task.tabs())[0].page));
+ console.log({
+@@ -532,7 +532,9 @@ When the user must act in the browser (login without credentials the user gave,
+ CAPTCHA or human verification, 2FA, or other manual step), call
+ `await task.handOff()`, end the round, and explain what they should do. Do not
+ guess credentials or work around it silently.
+-After the user confirms, resume the same space:
++Ask the user to hand control back in OmaSpaces with Super + Alt + R in
++Chrome or Hand back in the picker. A chat reply alone does not return
++control. Once the Space is back with the agent, resume the same ID.
+
+ ```js
+ const task = await takeOverTaskSpace(7);
+@@ -542,9 +544,9 @@ const userPage = task.userPage();
+ Adopt `userPage` if it is unmanaged. Use `waitForControl()` only when the current
+ script must wait in place.
+
+-Claim any other user-owned or inactive space only when the user explicitly
+-asks; the space you finished for the current goal is claimed as in "Starting
+-and ending a reply".
++Only reclaim a Space with kept tabs when the user explicitly asks.
++Use `await claimTaskSpace(id)` and adopt the kept tab. Never use a claim
++to override a pending handoff.
+
+ User-created and unknown-origin tabs are protected; if any remain, `keep: []`
+ does not close the whole space, and the script output says so. Tabs you kept in
+diff --git a/package/cairn/src/helpers.ts b/package/cairn/src/helpers.ts
+index cc47e4d..a8f174c 100644
+--- a/package/cairn/src/helpers.ts
++++ b/package/cairn/src/helpers.ts
+@@ -617,10 +617,11 @@ export async function takeOverTaskSpace(nameOrId?: string | number) {
+   await invokeEgo("takeOverTaskSpace", () => ego.takeOverTaskSpace());
+   if (descriptor) {
+     const task = createTaskSpaceHandle({ ...descriptor, ownership: "agent" });
+-    // Repeatedly ensuring control over an already agent-controlled space is a
+-    // no-op, not a user interaction boundary. Only delegated spaces can have
+-    // gained tabs through user activity since the Agent last controlled them.
+-    if (descriptor.ownership === "agentDelegatedToUser") {
++    // A native panel can already have returned the tab before the next JS round.
++    if (
++      descriptor.ownership === "agentDelegatedToUser" ||
++      descriptor.desktopHandback
++    ) {
+       await captureTaskSpaceUserBoundary(task);
+     }
+     await initializeTaskSpaceHandle(task);
+diff --git a/package/cairn/src/linux/client.ts b/package/cairn/src/linux/client.ts
+index 28d996c..62d208b 100644
+--- a/package/cairn/src/linux/client.ts
++++ b/package/cairn/src/linux/client.ts
+@@ -52,7 +52,7 @@ export function hostKey(env = process.env): string {
+ }
+
+ export function hostDirectory(env = process.env): string {
+-  return join(stateRoot(env), hostKey(env));
++  return join(stateRoot(env), env.OMASPACES_CTL ? "host" : hostKey(env));
+ }
+
+ async function connect(path: string): Promise<Socket> {
+diff --git a/package/cairn/src/linux/desktop-windows.ts b/package/cairn/src/linux/desktop-windows.ts
+new file mode 100644
+index 0000000..77cc806
+--- /dev/null
++++ b/package/cairn/src/linux/desktop-windows.ts
+@@ -0,0 +1,163 @@
++import { execFile } from "node:child_process";
++import { randomUUID } from "node:crypto";
++import { setTimeout as sleep } from "node:timers/promises";
++import { promisify } from "node:util";
++import type { ChromeInstance } from "./launcher.js";
++
++const run = promisify(execFile);
++
++async function addresses(pid: number): Promise<string[]> {
++  const { stdout } = await run("/usr/bin/hyprctl", ["-j", "clients"], {
++    timeout: 1500,
++    maxBuffer: 8 * 1024 * 1024,
++  });
++  return JSON.parse(stdout)
++    .filter(
++      (w: any) =>
++        w.pid === pid &&
++        w.mapped &&
++        w.class === "OmaSpacesChrome" &&
++        /^0x[0-9a-f]+$/.test(w.address),
++    )
++    .map((w: any) => w.address);
++}
++
++export class DesktopWindows {
++  // A Chrome process is a profile. Its window IDs are local to that process.
++  private windows = new Map<
++    number,
++    { pid: number; windowId: number; address: string }
++  >();
++
++  forget(id: number) {
++    this.windows.delete(id);
++  }
++
++  addresses(id: number, pid?: number) {
++    const w = this.windows.get(id);
++    return w && w.pid === pid ? [w.address] : [];
++  }
++
++  async owner(
++    chrome: ChromeInstance,
++    targetId: string,
++  ): Promise<number | undefined> {
++    const { windowId } = await chrome.bridge.call(
++      "Browser.getWindowForTarget",
++      { targetId },
++    );
++    for (const [id, w] of this.windows) {
++      if (w.pid === chrome.process.pid && windowId === w.windowId) return id;
++    }
++  }
++
++  // The host serializes new Spaces. Never infer ownership from a title, focus or
++  // a PID alone. If a simultaneous popup makes the new address ambiguous, abort.
++  async create(chrome: ChromeInstance, id: number) {
++    const pid = chrome.process.pid;
++    if (!pid) throw new Error("Missing browser process");
++    const before = new Set(await addresses(pid));
++    const { targetId } = await chrome.bridge.call("Target.createTarget", {
++      url: "about:blank",
++      newWindow: true,
++      background: true,
++      focus: false,
++    });
++    try {
++      const { windowId } = await chrome.bridge.call(
++        "Browser.getWindowForTarget",
++        { targetId },
++      );
++      if (
++        !Number.isInteger(windowId) ||
++        (await this.owner(chrome, targetId)) !== undefined
++      )
++        throw new Error("Expected a separate Chrome window");
++      for (let attempt = 0; attempt < 60; attempt++) {
++        const added = (await addresses(pid)).filter((a) => !before.has(a));
++        if (added.length > 1) break;
++        if (added.length === 1) {
++          this.windows.set(id, { pid, windowId, address: added[0] });
++          return { targetId };
++        }
++        await sleep(35);
++      }
++      throw new Error("Cannot identify a unique new Chrome window");
++    } catch (error) {
++      await chrome.bridge
++        .call("Target.closeTarget", { targetId })
++        .catch(() => {});
++      throw error;
++    }
++  }
++
++  // Target.createTarget has no windowId parameter. Opening a blank tab from a
++  // specific window in an isolated JS world avoids activating another Space.
++  async tab(chrome: ChromeInstance, id: number, anchor: string, url: string) {
++    if ((await this.owner(chrome, anchor)) !== id)
++      throw new Error("Space window changed");
++    const { bridge } = chrome;
++    const { sessionId } = await bridge.call("Target.attachToTarget", {
++      targetId: anchor,
++      flatten: true,
++    });
++    const marker = "about:blank#omaspaces-" + randomUUID();
++    let targetId: string | undefined;
++    try {
++      const { frameTree } = await bridge.call(
++        "Page.getFrameTree",
++        {},
++        sessionId,
++      );
++      const { executionContextId } = await bridge.call(
++        "Page.createIsolatedWorld",
++        {
++          frameId: frameTree.frame.id,
++          worldName: "omaspaces",
++        },
++        sessionId,
++      );
++      const opened = await bridge.call(
++        "Runtime.evaluate",
++        {
++          expression:
++            "window.open(" + JSON.stringify(marker) + ', "_blank", "noopener")',
++          contextId: executionContextId,
++          userGesture: true,
++          returnByValue: true,
++        },
++        sessionId,
++      );
++      if (opened.exceptionDetails)
++        throw new Error("Cannot open a tab in this Space");
++      for (let attempt = 0; attempt < 40; attempt++) {
++        const { targetInfos } = await bridge.call("Target.getTargets");
++        targetId = targetInfos.find(
++          (t: any) => t.type === "page" && t.url === marker,
++        )?.targetId;
++        if (targetId) break;
++        await sleep(25);
++      }
++      if (!targetId || (await this.owner(chrome, targetId)) !== id)
++        throw new Error("Cannot verify the new tab's Space");
++      const attached = await bridge.call("Target.attachToTarget", {
++        targetId,
++        flatten: true,
++      });
++      try {
++        await bridge.call("Page.navigate", { url }, attached.sessionId);
++      } finally {
++        await bridge.call("Target.detachFromTarget", attached).catch(() => {});
++      }
++      return { targetId };
++    } catch (error) {
++      if (targetId)
++        await bridge.call("Target.closeTarget", { targetId }).catch(() => {});
++      throw error;
++    } finally {
++      await bridge
++        .call("Target.detachFromTarget", { sessionId })
++        .catch(() => {});
++    }
++  }
++}
+diff --git a/package/cairn/src/linux/host.ts b/package/cairn/src/linux/host.ts
+index 2f2a04f..6b064ac 100644
+--- a/package/cairn/src/linux/host.ts
++++ b/package/cairn/src/linux/host.ts
+@@ -9,6 +9,7 @@ import {
+   rename,
+   stat,
+   unlink,
++  writeFile,
+ } from "node:fs/promises";
+ import {
+   dirname,
+@@ -21,6 +22,7 @@ import {
+ import { fileURLToPath, pathToFileURL } from "node:url";
+ import { createHash, randomBytes, randomUUID } from "node:crypto";
+ import { AsyncLocalStorage } from "node:async_hooks";
++import { DesktopWindows } from "./desktop-windows.js";
+ import { execFile, spawn, type ChildProcess } from "node:child_process";
+ import { existsSync, readFileSync } from "node:fs";
+ import {
+@@ -682,6 +684,7 @@ type HandoffWaiter = {
+ };
+
+ type ActiveHandoff = {
++  manual?: boolean;
+   spaceId: number;
+   spaceName: string;
+   reason: string;
+@@ -741,6 +744,14 @@ function extractCorrelationId(url: unknown): string | undefined {
+   return id || undefined;
+ }
+
++// A wakeup only. Consumers re-read the authoritative state over the private socket.
++function desktopChanged(directory: string) {
++  if (!process.env.OMASPACES_CTL) return;
++  // Rust creates this inode. Late shutdown events must never recreate deleted state.
++  void writeFile(joinPath(directory, "..", "desktop.changed"), String(Date.now()), { flag: "r+" })
++    .catch(() => {});
++}
++
+ export class LinuxHost {
+   readonly spaces: LinuxTaskSpaces;
+   readonly directory: string;
+@@ -914,6 +925,84 @@ export class LinuxHost {
+   get currentChromeId(): string {
+     return this.chromeContext.getStore()?.chromeId ?? DEFAULT_PROFILE;
+   }
++  private readonly desktop = process.env.OMASPACES_CTL;
++
++  private readonly windows = new DesktopWindows();
++
++  private async desktopWindow(action: "park" | "show" | "check", id: number) {
++    const pid = this.chrome.process.pid;
++    if (!this.desktop || !pid) invalid("No desktop browser");
++    const ref = (pid: number, sid: number) =>
++      [pid, sid, this.windows.addresses(sid, pid).join(",")].join(":");
++    const peers: string[] = [];
++    if (action === "show") {
++      for (const space of this.spaces.snapshot()) {
++        const peer = this.chromes.get(space.chromeId ?? "")?.chrome.process;
++        if (peer?.pid && space.id !== id && peer.exitCode === null && peer.signalCode === null)
++          peers.push(ref(peer.pid, space.id));
++      }
++    }
++    await new Promise<void>((resolve, reject) => {
++      execFile(
++        this.desktop!,
++        ["window", action, ref(pid!, id), ...peers],
++        { timeout: 5000 },
++        (error, _, stderr) =>
++          error
++            ? reject(new Error(stderr.trim() || "Window action failed"))
++            : resolve(),
++      );
++    });
++  }
++
++  private revision(id: number) {
++    const space = this.spaces.require(id, false);
++    return [
++      space.instanceId,
++      this.epochs.get(id) ?? 0,
++      space.ownership,
++      this.activeHandoffs.get(id)?.manual ? "manual" : "auto",
++    ].join("/");
++  }
++
++  private async desktopControl(id: number, action: string, revision: string) {
++    const space = this.spaces.require(id, false);
++    if (revision !== this.revision(id))
++      invalid("Space changed, refresh and try again");
++    if (action === "close") {
++      await this.locks?.releaseSpace(id);
++      await this.revoke(id);
++      return this.closeSpace(id);
++    }
++    if (action === "take" && space.ownership === "agent")
++      await this.beginSpaceHandOff(id, undefined, undefined, true);
++    const handoff = this.activeHandoffs.get(id);
++    if (action === "return") {
++      if (!handoff || handoff.consumed) invalid("No pending handoff");
++      await this.captureFocusedTarget(id);
++      await this.desktopWindow("park", id);
++      if (handoff.consumed || this.activeHandoffs.get(id) !== handoff)
++        invalid("Handoff expired");
++      handoff.consumed = true;
++      this.activeHandoffs.delete(id);
++      await this.resolveHandoff(handoff, "handback");
++      return;
++    }
++    if (action !== "show" && action !== "take")
++      invalid("Unknown desktop action");
++    if (space.ownership !== "user" && !handoff)
++      invalid("Take control before showing this Space");
++    if (handoff) handoff.manual = true;
++    const tabs = await this.targetsFor(id, false);
++    const active = this.active.get(id);
++    const targetId =
++      tabs.find((t) => t.targetId === active)?.targetId ?? tabs[0]?.targetId;
++    if (!targetId) invalid("No live tab in this Space");
++    if (action === "take")
++      await this.chrome.bridge.call("Target.activateTarget", { targetId });
++    await this.desktopWindow("show", id);
++  }
++
+   private get agentTabsInOwnWindow(): boolean {
+     return !this.chrome.headless && this.chrome.shellMode !== "native";
+   }
+@@ -1574,14 +1663,14 @@ export class LinuxHost {
+   /** Capture a tab as soon as Chrome reports it. */
+   private noteTarget(info: any): void {
+     if (!info?.targetId || info.type !== "page") return;
+-    let space = info.browserContextId
++    let space = !this.desktop && info.browserContextId
+       ? this.spaces.findByContext(info.browserContextId)
+       : undefined;
+     const spaceExisted = Boolean(space);
+     if (!space) {
+       const owner =
+         this.tabOwner.get(info.targetId) ??
+-        (info.openerId ? this.tabOwner.get(info.openerId) : undefined);
++        (!this.desktop && info.openerId ? this.tabOwner.get(info.openerId) : undefined);
+       if (owner !== undefined) {
+         try {
+           space = this.spaces.require(owner, false);
+@@ -1590,7 +1679,7 @@ export class LinuxHost {
+         }
+       }
+     }
+-    if (!space && this.currentChromeId !== DEFAULT_PROFILE)
++    if (!space && !this.desktop && this.currentChromeId !== DEFAULT_PROFILE)
+       space = this.spaces
+         .snapshot()
+         .find(
+@@ -1855,17 +1944,21 @@ export class LinuxHost {
+       }
+     }
+
+-    const result = await this.chrome.bridge.call("Target.createTarget", {
++    const result = this.desktop
++      ? await this.desktopTab(space.id, deferNavigateForHydration ? "about:blank" : url)
++      : await this.chrome.bridge.call("Target.createTarget", {
+       url: deferNavigateForHydration ? "about:blank" : url,
+-      ...(space.isolation === "shared"
+-        ? {}
+-        : { browserContextId: space.browserContextId }),
++      ...(space.isolation === "ephemeral"
++        ? { browserContextId: space.browserContextId }
++        : {}),
+       ...(options.background && this.agentTabsInOwnWindow
+         ? { newWindow: true, background: true }
+         : options.newWindow && !this.chrome.headless
+           ? { newWindow: true }
+           : {}),
+     });
++    if (space.isolation === "profile")
++      this.targetChrome.set(result.targetId, this.currentChromeId);
+     if (space.isolation === "shared")
+       this.tabOwner.set(result.targetId, space.id);
+     this.active.set(space.id, result.targetId);
+@@ -2841,7 +2934,15 @@ export class LinuxHost {
+           .catch(() => {});
+       }
+     }
+-    return this.spaces.closeTaskSpace(spaceId);
++    const closed = await this.spaces.closeTaskSpace(
++      spaceId,
++      Boolean(this.desktop),
++    );
++    this.windows.forget(spaceId);
++    if (this.desktop && space.chromeId &&
++        !this.spaces.snapshot().some(s => s.chromeId === space.chromeId))
++      await this.stopProfileInstance(space.chromeId);
++    return closed;
+   }
+
+   /** Restart Chrome in place and recreate every space without dropping clients. */
+@@ -3348,8 +3449,11 @@ export class LinuxHost {
+     this.clients.add(client);
+     socket.on("close", () => {
+       this.clients.delete(client);
+-      for (const sessionId of client.sessions.keys())
+-        void this.chrome.bridge
++      for (const [sessionId, session] of client.sessions)
++        void (
++          this.chromes.get(session.chromeId ?? DEFAULT_PROFILE)?.chrome ??
++          this.chrome
++        ).bridge
+           .call("Target.detachFromTarget", { sessionId })
+           .catch(() => {});
+     });
+@@ -3373,6 +3477,16 @@ export class LinuxHost {
+         event.method === "Target.targetInfoChanged"
+       ) {
+         this.noteTarget(info);
++        if (this.desktop && info.type === "page" && !this.tabOwner.has(info.targetId)) {
++          // A human may open a tab with Ctrl+T while the agent is detached.
++          void this.windows.owner(this.chrome, info.targetId).then(owner => {
++            if (owner !== undefined && this.targets.has(info.targetId) &&
++                !this.tabOwner.has(info.targetId)) {
++              this.bindTab(info.targetId, owner);
++              desktopChanged(this.directory);
++            }
++          }).catch(() => {});
++        }
+         const corrId = extractCorrelationId(info.url);
+         if (corrId) {
+           const waiter = this.correlationWaiters.get(corrId);
+@@ -3391,6 +3505,7 @@ export class LinuxHost {
+         for (const waiter of [...this.targetWaiters]) waiter(info);
+       }
+     }
++    const destroyedOwner = this.tabOwner.get(event.params?.targetId);
+     if (event.method === "Target.targetDestroyed") {
+       const destroyedId = event.params?.targetId;
+       if (
+@@ -3449,9 +3564,12 @@ export class LinuxHost {
+         if (!target) continue;
+         for (const id of client.discovery) {
+           try {
++            const owner = this.spaces.require(id);
+             if (
+-              this.spaces.require(id).browserContextId ===
+-              target.browserContextId
++              owner.isolation === "profile"
++                ? owner.chromeId === this.currentChromeId &&
++                  (!this.desktop || this.tabOwner.get(target.targetId) === id)
++                : owner.browserContextId === target.browserContextId
+             )
+               this.send(client, { event, spaceId: id });
+           } catch {}
+@@ -3468,6 +3586,7 @@ export class LinuxHost {
+           ? this.activeHandoffs.get(targetSpace.id)
+           : undefined;
+         if (activeHandoff && !activeHandoff.consumed) {
++          if (this.desktop) return;
+           if (
+             !activeHandoff.targetSessions.has(info.targetId) &&
+             !this.handoffAttaching.has(info.targetId)
+@@ -3585,7 +3704,14 @@ export class LinuxHost {
+             this.targetIdByTabId.delete(tid);
+           }
+         }
+-        void this.handleHandoffTargetDestroyed(destroyedTargetId);
++        if (this.desktop) {
++          if (destroyedOwner !== undefined) {
++            desktopChanged(this.directory);
++            this.releaseClosedDesktopWindow(destroyedOwner);
++          }
++        } else {
++          void this.handleHandoffTargetDestroyed(destroyedTargetId);
++        }
+       }
+     }
+   }
+@@ -3868,6 +3994,25 @@ export class LinuxHost {
+       if (value.parent === id) this.forgetSession(client, child);
+     client.sessions.delete(id);
+   }
++  private bindTab(targetId: string, id: number | undefined) {
++    const old = this.tabOwner.get(targetId);
++    if (old === id) return;
++    if (old !== undefined) this.forgetTarget(targetId);
++    if (id === undefined) return;
++    this.tabOwner.set(targetId, id);
++    this.targetChrome.set(targetId, this.currentChromeId);
++    this.noteTarget(this.targets.get(targetId));
++  }
++
++  private async desktopTab(id: number, url: string) {
++    const tabs = await this.targetsFor(id, false);
++    const anchor = tabs.find(t => t.targetId === this.active.get(id)) ?? tabs[0];
++    if (!anchor) throw new Error("Missing Space window");
++    const result = await this.windows.tab(this.chrome, id, anchor.targetId, url);
++    this.bindTab(result.targetId, id);
++    return result;
++  }
++
+   private async targetsFor(spaceId: number, requireAgent = true) {
+     const space = this.spaces.require(spaceId, requireAgent);
+     const { targetInfos } = await this.chrome.bridge.call("Target.getTargets");
+@@ -3877,6 +4022,14 @@ export class LinuxHost {
+       this.targets.set(target.targetId, target);
+       safeTargets.push(target);
+     }
++    if (this.desktop && space.isolation === "profile") {
++      // Ctrl+T, popups and tabs dragged between windows invalidate cached owners.
++      const pages = safeTargets.filter(t => t.type === "page");
++      const owners = await Promise.all(pages.map(t =>
++        this.windows.owner(this.chrome, t.targetId).catch(() => undefined)));
++      for (const [i, t] of pages.entries()) this.bindTab(t.targetId, owners[i]);
++      return pages.filter((_, i) => owners[i] === spaceId);
++    }
+     if (space.isolation === "profile")
+       return safeTargets.filter(
+         (target: any) =>
+@@ -3922,12 +4075,16 @@ export class LinuxHost {
+   private async captureFocusedTarget(spaceId: number) {
+     const space = this.spaces.require(spaceId, false);
+     if (this.chrome.headless) return;
+-    const { targetInfos } = await this.chrome.bridge.call("Target.getTargets");
++    const { targetInfos } = this.desktop
++      ? { targetInfos: await this.targetsFor(spaceId, false) }
++      : await this.chrome.bridge.call("Target.getTargets");
+     for (const target of (targetInfos ?? []).filter(
+       (t: any) =>
+         !this.isQuarantinedTargetInfo(t) &&
+         t.type === "page" &&
+-        t.browserContextId === space.browserContextId,
++        (space.isolation === "profile"
++          ? this.targetChrome.get(t.targetId) === space.chromeId
++          : t.browserContextId === space.browserContextId),
+     )) {
+       const { sessionId } = await this.chrome.bridge.call(
+         "Target.attachToTarget",
+@@ -3937,7 +4094,9 @@ export class LinuxHost {
+         const { result } = await this.chrome.bridge.call(
+           "Runtime.evaluate",
+           {
+-            expression: "document.hasFocus()",
++            expression: this.desktop
++              ? "document.visibilityState === 'visible'"
++              : "document.hasFocus()",
+             returnByValue: true,
+             timeout: 500,
+           },
+@@ -3962,7 +4121,11 @@ export class LinuxHost {
+     const space = this.spaces.require(spaceId, false);
+     for (const [targetId, sessionId] of this.axSessions) {
+       if (
+-        this.targets.get(targetId)?.browserContextId !== space.browserContextId
++        space.isolation === "profile"
++          ? this.targetChrome.get(targetId) !== space.chromeId ||
++            (this.desktop && this.tabOwner.get(targetId) !== spaceId)
++          : this.targets.get(targetId)?.browserContextId !==
++            space.browserContextId
+       )
+         continue;
+       this.axSessions.delete(targetId);
+@@ -3991,7 +4154,9 @@ export class LinuxHost {
+           await this.chrome.bridge.call("Browser.setPermission", {
+             permission: { name },
+             setting: "denied",
+-            browserContextId: space.browserContextId,
++            ...(space.browserContextId
++              ? { browserContextId: space.browserContextId }
++              : {}),
+           });
+         } catch (error: any) {
+           if (error?.code === -32601) {
+@@ -4015,7 +4180,9 @@ export class LinuxHost {
+       try {
+         await this.chrome.bridge.call("Browser.setDownloadBehavior", {
+           behavior: "allowAndName",
+-          browserContextId: space.browserContextId,
++          ...(space.browserContextId
++            ? { browserContextId: space.browserContextId }
++            : {}),
+           downloadPath,
+           eventsEnabled: true,
+         });
+@@ -4057,7 +4224,9 @@ export class LinuxHost {
+           permission: { name },
+           setting: "denied",
+           origin,
+-          browserContextId: space.browserContextId,
++          ...(space.browserContextId
++            ? { browserContextId: space.browserContextId }
++            : {}),
+         });
+         applied += 1;
+       } catch (error: any) {
+@@ -4211,6 +4380,9 @@ export class LinuxHost {
+           "Session does not belong to the selected task space",
+         );
+       this.assertTargetNotQuarantined(session.targetId);
++      if (this.desktop && !session.parent &&
++          await this.windows.owner(this.chrome, session.targetId) !== spaceId)
++        throw egoError("EGO_TAB_OWNED_BY_OTHER", "The tab left this Space");
+       if ((session.chromeId ?? DEFAULT_PROFILE) !== this.currentChromeId)
+         throw egoError(
+           "EGO_TAB_OWNED_BY_OTHER",
+@@ -4251,7 +4423,9 @@ export class LinuxHost {
+       if (method === "Browser.cancelDownload")
+         return this.chrome.bridge.call(method, {
+           guid: params.guid,
+-          browserContextId: space.browserContextId,
++          ...(space.browserContextId
++            ? { browserContextId: space.browserContextId }
++            : {}),
+         });
+       if (method === "Target.createTarget") {
+         await this.enforceQuota(spaceId, "tabs");
+@@ -4282,15 +4456,19 @@ export class LinuxHost {
+           requestedUrl !== "about:blank" &&
+           (!urlOrigin || pending.has(urlOrigin)),
+         );
+-        const result = await this.chrome.bridge.call(method, {
++        const result = this.desktop
++          ? await this.desktopTab(spaceId, deferNavigateForHydration ? "about:blank" : requestedUrl)
++          : await this.chrome.bridge.call(method, {
+           url: deferNavigateForHydration ? "about:blank" : requestedUrl,
+-          ...(space.isolation === "shared"
+-            ? {}
+-            : { browserContextId: space.browserContextId }),
++          ...(space.isolation === "ephemeral"
++            ? { browserContextId: space.browserContextId }
++            : {}),
+           ...(this.agentTabsInOwnWindow
+             ? { newWindow: true, background: true }
+             : {}),
+         });
++        if (space.isolation === "profile")
++          this.targetChrome.set(result.targetId, this.currentChromeId);
+         if (space.isolation === "shared")
+           this.tabOwner.set(result.targetId, spaceId);
+         check();
+@@ -4954,6 +5132,10 @@ export class LinuxHost {
+       : 3;
+   }
+
++  hasDesktopSpaces() {
++    return this.spaces.snapshot().length > 0;
++  }
++
+   async closeProfileInstances(): Promise<void> {
+     for (const id of [...this.profileChrome.keys()])
+       await this.stopProfileInstance(id).catch(() => {});
+@@ -5055,11 +5237,17 @@ export class LinuxHost {
+     id: string,
+     profileName: string,
+   ): Promise<any> {
+-    const dir = profileDir(id);
+-    const chrome = await launchChrome(this.directory, process.env, {
+-      id,
+-      profileDir: joinPath(dir, "data"),
+-    });
++    const temporary = this.desktop && id.startsWith("~");
++    const chrome = temporary
++      ? await launchChrome(
++          this.directory,
++          { ...process.env, EGO_CHROME_EPHEMERAL: "1" },
++          { id },
++        )
++      : await launchChrome(this.directory, process.env, {
++          id,
++          profileDir: joinPath(profileDir(id), "data"),
++        });
+     chrome.bridge.onEvent = (event) =>
+       this.chromeContext.run({ chrome, chromeId: id }, () =>
+         this.onEvent(event),
+@@ -5098,8 +5286,12 @@ export class LinuxHost {
+     const starting = this.instanceStarting.get(id);
+     if (starting) return starting;
+     const promise = (async () => {
+-      if (!(await listProfileDirs()).some((profile) => profile.id === id))
+-        throw egoError("EGO_PROFILE_NOT_FOUND", `profile not found: ${id}`);
++      if (!(this.desktop && id.startsWith("~"))) {
++        const profile = (await listProfileDirs()).find((p) => p.id === id);
++        if (!profile)
++          throw egoError("EGO_PROFILE_NOT_FOUND", `profile not found: ${id}`);
++        if (this.desktop) profileName = profile.name;
++      }
+       if (existing?.state === "down")
+         throw egoError("EGO_INSTANCE_DOWN", `profile instance is down: ${id}`);
+       if (this.instanceList().length >= this.instanceLimit())
+@@ -5130,6 +5322,7 @@ export class LinuxHost {
+       await job;
+     } finally {
+       this.instanceRestarting.delete(id);
++      desktopChanged(this.directory);
+     }
+   }
+
+@@ -5191,6 +5384,7 @@ export class LinuxHost {
+       for (const space of this.spaces.snapshot()) {
+         if (space.chromeId !== id) continue;
+         this.spaceTabs.delete(space.id);
++        this.windows.forget(space.id);
+         const oldTabs = previousTabs.get(space.id) ?? new Map();
+         const newTabs = new Map<
+           string,
+@@ -5200,7 +5394,22 @@ export class LinuxHost {
+         for (const [oldTarget, tab] of oldTabs) {
+           this.targetChrome.delete(oldTarget);
+           try {
+-            const created = await next.chrome.bridge.call(
++            this.tabOwner.delete(oldTarget);
++            const created = this.desktop
++              ? await this.chromeContext.run({ chrome: next.chrome, chromeId: id }, async () => {
++                  if (newTabs.size) return this.desktopTab(space.id, tab.url || "about:blank");
++                  const result = await this.windows.create(next.chrome, space.id);
++                  this.bindTab(result.targetId, space.id);
++                  await this.desktopWindow("check", space.id);
++                  const { sessionId } = await next.chrome.bridge.call("Target.attachToTarget", { ...result, flatten: true });
++                  try {
++                    await next.chrome.bridge.call("Page.navigate", { url: tab.url || "about:blank" }, sessionId);
++                  } finally {
++                    await next.chrome.bridge.call("Target.detachFromTarget", { sessionId }).catch(() => {});
++                  }
++                  return result;
++                })
++              : await next.chrome.bridge.call(
+               "Target.createTarget",
+               { url: tab.url || "about:blank" },
+               undefined,
+@@ -5233,9 +5442,10 @@ export class LinuxHost {
+         }
+         if (active) {
+           this.active.set(space.id, active);
+-          await next.chrome.bridge
+-            .call("Target.activateTarget", { targetId: active })
+-            .catch(() => {});
++          if (!this.desktop)
++            await next.chrome.bridge
++              .call("Target.activateTarget", { targetId: active })
++              .catch(() => {});
+         }
+         this.epochs.set(space.id, (this.epochs.get(space.id) ?? 0) + 1);
+       }
+@@ -5326,6 +5536,16 @@ export class LinuxHost {
+
+   enqueue(client: Client, request: any) {
+     if (request.method === "cancel") return this.cancelRequest(client, request);
++    if (this.desktop) {
++      if (request.method === "claimTaskSpace")
++        request.spaceId = request.args?.[0];
++      if (
++        ["createTaskSpace", "listProfiles", "listTaskSpaces"].includes(
++          request.method,
++        )
++      )
++        request.spaceId = null;
++    }
+     const spaceId =
+       typeof request.spaceId === "number" ? request.spaceId : null;
+     // A workspace lock waiting on `waitMs` must not stall the control lane:
+@@ -5349,6 +5569,9 @@ export class LinuxHost {
+       !sessionDomains.has(cdpDomain);
+     const isWaitForHandoff = request.method === "waitForHandoff";
+     const isSpaceControl = [
++      "desktopControl",
++      "takeOverTaskSpace",
++      "claimTaskSpace",
+       "handOffTaskSpace",
+       "completeTaskSpace",
+       "closeTaskSpace",
+@@ -5465,6 +5688,8 @@ export class LinuxHost {
+         clearInterval(progress);
+         this.untrackRequest(client, request.id);
+         this.persistSoon();
++        if (isSpaceControl || ["createTaskSpace", "profileCreate", "profileDelete"].includes(request.method))
++          desktopChanged(this.directory);
+       });
+     if (!["cdp", "snapshot"].includes(request.method)) {
+       const settled = job.catch(() => {});
+@@ -6321,10 +6546,56 @@ export class LinuxHost {
+         }
+         return { profiles };
+       }
++      case "desktopGraphics": {
++        if (!this.desktop) invalid("Desktop disabled");
++        // Diagnostics only. Never return the browser command line or profile paths.
++        return Promise.all(this.spaces.snapshot().map(async (s) => {
++          const id = String(s.id);
++          const chrome = this.chromes.get(s.chromeId ?? "")?.chrome;
++          if (!chrome) return { id, unavailable: true };
++          try {
++            const { gpu } = await chrome.bridge.call("SystemInfo.getInfo", {}, undefined, 2500);
++            return {
++              id,
++              renderer: gpu.auxAttributes?.glRenderer,
++              compositing: gpu.featureStatus?.gpu_compositing,
++              rasterization: gpu.featureStatus?.rasterization,
++              webgl: gpu.featureStatus?.webgl,
++              videoDecode: gpu.featureStatus?.video_decode,
++            };
++          } catch {
++            return { id, unavailable: true };
++          }
++        }));
++      }
++      case "desktopList":
++        if (!this.desktop) invalid("Desktop disabled");
++        return this.spaces.snapshot().map((s) => ({
++          id: String(s.id),
++          name: s.name,
++          profile: s.profileId === "Default" ? "" : s.profileId,
++          ownership: s.ownership,
++          manual: Boolean(this.activeHandoffs.get(s.id)?.manual),
++          revision: this.revision(s.id),
++          pid: this.chromes.get(s.chromeId ?? "")?.chrome.process.pid,
++          addresses: this.windows.addresses(s.id, this.chromes.get(s.chromeId ?? "")?.chrome.process.pid),
++        }));
++      case "desktopControl":
++        if (!this.desktop) invalid("Desktop disabled");
++        return this.desktopControl(spaceId, args[0], args[1]);
+       case "listTaskSpaces": {
+         const result = await this.spaces.listTaskSpaces();
+         return {
+           ...result,
++          ...(this.desktop
++            ? {
++                taskSpaces: result.taskSpaces.map((space) => ({
++                  ...space,
++                  desktopHandback:
++                    this.lastHandoffOutcome.get(space.id)?.resumed === true,
++                })),
++              }
++            : {}),
+           quotas: Object.fromEntries(
+             result.taskSpaces.map((space: any) => [
+               space.id,
+@@ -6353,6 +6624,39 @@ export class LinuxHost {
+           this.requireSpaceAuthStore();
+         }
+         let isolation = options?.isolation ?? "ephemeral";
++        let temporary = false;
++        if (this.desktop) {
++          if (!this.profileIsolation || this.policy.tier === "strict")
++            throw egoError(
++              "EGO_POLICY_DENIED",
++              "OmaSpaces requires profile isolation",
++            );
++          if (this.spaces.snapshot().length >= 8)
++            throw egoError("EGO_QUOTA_EXCEEDED", "Up to eight live Spaces");
++          if (this.spaces.snapshot().some((s) => s.name === args[0]))
++            invalid("Space name already in use");
++          const chosen = profileId ?? options?.profileId;
++          temporary =
++            chosen === undefined ||
++            chosen === "Default" ||
++            chosen === "default";
++          if (
++            !temporary &&
++            (typeof chosen !== "string" ||
++              !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(chosen))
++          )
++            invalid("Invalid profile id");
++          if (
++            options?.isolation &&
++            options.isolation !== (temporary ? "ephemeral" : "profile")
++          )
++            invalid(
++              "Choose a named profile for persistent sessions or omit profileId for temporary sessions",
++            );
++          isolation = "profile";
++          profileId = temporary ? "~" + randomUUID() : chosen;
++          options = { ...options, profileId };
++        }
+         let autoLock;
+         if (
+           options?.cookieBundleId &&
+@@ -6400,6 +6704,7 @@ export class LinuxHost {
+           if (!targetProfile || targetProfile === "Default")
+             invalid("profile isolation requires a profileId");
+           if (
++            !this.desktop &&
+             this.spaces
+               .snapshot()
+               .some(
+@@ -6423,8 +6728,8 @@ export class LinuxHost {
+               ...options,
+               isolation: "profile",
+               chromeId: targetProfile,
+-              profileId: targetProfile,
+-              profileName: targetProfile,
++              profileId: temporary ? "Default" : targetProfile,
++              profileName: temporary ? "Temporary" : instance.profileName ?? targetProfile,
+             },
+           );
+           try {
+@@ -6432,7 +6737,9 @@ export class LinuxHost {
+               { chrome: instance.chrome, chromeId: targetProfile },
+               async () => {
+                 await this.applySpacePolicy(space).catch(() => {});
+-                const created = await this.chrome.bridge.call(
++                const created = this.desktop
++                  ? await this.windows.create(this.chrome, space.id)
++                  : await this.chrome.bridge.call(
+                   "Target.createTarget",
+                   {
+                     url: "about:blank",
+@@ -6444,6 +6751,11 @@ export class LinuxHost {
+                 if (created?.targetId) {
+                   this.targetChrome.set(created.targetId, targetProfile);
+                   this.touchTab(created.targetId);
++                  if (this.desktop) {
++                    this.bindTab(created.targetId, space.id);
++                    this.active.set(space.id, created.targetId);
++                    await this.desktopWindow("check", space.id);
++                  }
+                 }
+                 if (options?.cookieBundleId)
+                   await this.injectCookieBundle(
+@@ -6455,15 +6767,20 @@ export class LinuxHost {
+               },
+             );
+           } catch (error) {
++            if (this.desktop) {
++              await this.chromeContext.run(
++                { chrome: instance.chrome, chromeId: targetProfile },
++                () => this.closeSpace(space.id).catch(() => {}),
++              );
++              throw error;
++            }
+             await this.spaces.closeTaskSpace(space.id).catch(() => {});
+             if (
+               !this.spaces
+                 .snapshot()
+                 .some((item) => item.chromeId === targetProfile)
+             ) {
+-              instance.watchdog?.stop();
+-              await instance.chrome.close().catch(() => {});
+-              this.chromes.delete(targetProfile);
++              await this.stopProfileInstance(targetProfile);
+             }
+             throw error;
+           }
+@@ -6550,17 +6867,28 @@ export class LinuxHost {
+         return space;
+       }
+       case "claimTaskSpace": {
++        if (this.desktop) {
++          if (this.spaces.require(args[0], false).ownership !== "user")
++            invalid("Only kept spaces can be claimed");
++          await this.captureFocusedTarget(args[0]);
++          await this.desktopWindow("park", args[0]);
++        }
+         await this.dismissHandoffOnTakeover(args[0]);
+-        await this.captureFocusedTarget(args[0]);
++        if (!this.desktop) await this.captureFocusedTarget(args[0]);
+         await this.locks?.setSpaceTtl(args[0], 120_000);
+         return this.spaces.claimTaskSpace(args[0], args[1]);
+       }
+       case "takeOverTaskSpace": {
+         const existingSpace = this.spaces.require(spaceId, false);
++        if (this.desktop && existingSpace.ownership === "agentDelegatedToUser")
++          throw egoError(
++            "EGO_TASK_SPACE_USER_IN_CONTROL",
++            "Return control in OmaSpaces first",
++          );
+         if (existingSpace.ownership !== "user") {
+           await this.dismissHandoffOnTakeover(spaceId);
+         }
+-        await this.captureFocusedTarget(spaceId);
++        if (!this.desktop) await this.captureFocusedTarget(spaceId);
+         const takeoverMsg = this.spaces.takeOverTaskSpace(spaceId);
+         if (this.shellBridge?.isConnected()) {
+           void this.shellBridge
+@@ -6938,13 +7266,13 @@ export class LinuxHost {
+
+   private spaceForTargetInfo(info: any) {
+     if (!info?.targetId) return undefined;
+-    let space = info.browserContextId
++    let space = !this.desktop && info.browserContextId
+       ? this.spaces.findByContext(info.browserContextId)
+       : undefined;
+     if (!space) {
+       const owner =
+         this.tabOwner.get(info.targetId) ??
+-        (info.openerId ? this.tabOwner.get(info.openerId) : undefined);
++        (!this.desktop && info.openerId ? this.tabOwner.get(info.openerId) : undefined);
+       if (owner !== undefined) {
+         try {
+           space = this.spaces.require(owner, false);
+@@ -6953,7 +7281,7 @@ export class LinuxHost {
+         }
+       }
+     }
+-    if (!space && this.currentChromeId !== DEFAULT_PROFILE) {
++    if (!space && !this.desktop && this.currentChromeId !== DEFAULT_PROFILE) {
+       space = this.spaces
+         .snapshot()
+         .find(
+@@ -7555,6 +7883,7 @@ export class LinuxHost {
+     spaceId: number,
+     rawOptions: unknown,
+     preferredTargetId?: string,
++    manual = false,
+   ): Promise<string> {
+     this.spaces.require(spaceId);
+     if (this.chrome.headless)
+@@ -7568,7 +7897,7 @@ export class LinuxHost {
+       preferredTargetId ??
+       this.active.get(spaceId) ??
+       tabs.find((t: any) => t.type === "page")?.targetId;
+-    if (targetId) {
++    if (targetId && !this.desktop) {
+       this.touchTab(targetId);
+       if (this.shellBridge?.isConnected()) {
+         const tabId = this.tabIdByTargetId.get(targetId);
+@@ -7583,13 +7912,17 @@ export class LinuxHost {
+       }
+     }
+     await this.locks?.setSpaceTtl(spaceId, 15 * 60_000);
++    const desktopMessage = this.desktop
++      ? this.spaces.handOffTaskSpace(spaceId)
++      : undefined;
+     await this.revoke(spaceId);
+     this.lastHandoffOutcome.delete(spaceId);
+     this.handoffVisitedOrigins.delete(spaceId);
+-    const handoffMsg = this.spaces.handOffTaskSpace(spaceId);
++    const handoffMsg = desktopMessage ?? this.spaces.handOffTaskSpace(spaceId);
+     const space = this.spaces.require(spaceId, false);
+     const startedAt = this.now();
+     const activeHandoff: ActiveHandoff = {
++      manual,
+       spaceId,
+       spaceName: space.name,
+       reason: handoffOpts.reason,
+@@ -7609,6 +7942,11 @@ export class LinuxHost {
+       waiters: new Set(),
+     };
+     this.activeHandoffs.set(spaceId, activeHandoff);
++    if (this.desktop) {
++      if (!manual)
++        execFile(this.desktop, ["notify"], { timeout: 4000 }, () => {});
++      return handoffMsg;
++    }
+     const pageTargets = tabs.filter((t: any) => t.type === "page");
+     await Promise.all(
+       pageTargets.map((t: any) =>
+@@ -7656,6 +7994,22 @@ export class LinuxHost {
+     void this.resolveHandoff(handoff, verified.action, entry.targetId);
+   }
+
++  private releaseClosedDesktopWindow(id: number) {
++    const space = this.spaces.snapshot().find((s) => s.id === id);
++    if (!space || space.ownership === "agent") return;
++    // Serialize the last-tab event with Return, Close and any profile reuse.
++    this.controlTail = this.controlTail
++      .then(async () => {
++        const current = this.spaces.snapshot().find((s) => s.id === space.id);
++        if (!current || current.ownership === "agent") return;
++        if ((await this.targetsFor(space.id, false)).length) return;
++        await this.locks?.releaseSpace(space.id);
++        await this.closeSpace(space.id);
++        desktopChanged(this.directory);
++      })
++      .catch(() => {});
++  }
++
+   private async handleHandoffTargetDestroyed(targetId: string): Promise<void> {
+     for (const [spaceId, handoff] of [...this.activeHandoffs.entries()]) {
+       const sid = handoff.targetSessions.get(targetId);
+@@ -8138,6 +8492,7 @@ export async function runLinuxHost(directory: string) {
+               host?.closeX11Helper();
+               await store.delete().catch(() => {});
+               await host?.flushDiffBaselines().catch(() => {});
++              if (process.env.OMASPACES_CTL) await host.closeProfileInstances();
+               await chrome?.close().catch(() => {});
+               socket.end(
+                 JSON.stringify({ id: request.id, result: {} }) + "\n",
+@@ -8208,9 +8563,11 @@ export async function runLinuxHost(directory: string) {
+       if (host) await host.shutdownCleanup(deleteState).catch(() => {});
+       await chrome?.close().catch(() => {});
+       await unlink(socketPath).catch(() => {});
++      desktopChanged(directory);
+       resolveReady();
+     })());
+   const idle = setInterval(() => {
++    if (process.env.OMASPACES_CTL && host?.hasDesktopSpaces()) return;
+     if (!sockets.size && Date.now() - lastActivity > 30 * 60_000) void close();
+   }, 60_000);
+   idle.unref?.();
+diff --git a/package/cairn/src/linux/launcher.test.mjs b/package/cairn/src/linux/launcher.test.mjs
+index 0d03e6b..de32e7a 100644
+--- a/package/cairn/src/linux/launcher.test.mjs
++++ b/package/cairn/src/linux/launcher.test.mjs
+@@ -203,6 +203,19 @@ test("GPU can be disabled explicitly in headless mode", () => {
+   assert.ok(!headed.includes("--disable-gpu"));
+ });
+
++test("only the OmaSpaces headed host opts out of Chrome GPU acceleration", () => {
++  const env = { OMASPACES_CTL: "/opt/example", OMASPACES_CHROME_GPU: "off" };
++  const args = chromeArguments("/tmp/p", false, env);
++  assert.ok(args.includes("--disable-gpu"));
++  assert.ok(!args.includes("--headless=new"));
++  for (const other of [
++    { ...env, OMASPACES_CHROME_GPU: "auto" },
++    { OMASPACES_CHROME_GPU: "off" },
++  ]) {
++    assert.ok(!chromeArguments("/tmp/p", false, other).includes("--disable-gpu"));
++  }
++});
++
+ test("low-memory headless flag adds dev-shm and renderer limits", () => {
+   const lowMem = chromeArguments("/tmp/p", true, {
+     EGO_LINUX_HEADLESS: "1",
+diff --git a/package/cairn/src/linux/launcher.ts b/package/cairn/src/linux/launcher.ts
+index a89fd3c..24a7d41 100644
+--- a/package/cairn/src/linux/launcher.ts
++++ b/package/cairn/src/linux/launcher.ts
+@@ -1225,7 +1225,10 @@ export function chromeArguments(
+   return [
+     "--remote-debugging-pipe",
+     `--user-data-dir=${profile}`,
+-    "--class=Cairn",
++    env.OMASPACES_CTL ? "--class=OmaSpacesChrome" : "--class=Cairn",
++    ...(!headless && env.OMASPACES_CTL && env.OMASPACES_CHROME_GPU === "off"
++      ? ["--disable-gpu"]
++      : []),
+     "--no-first-run",
+     "--no-default-browser-check",
+     "--disable-background-networking",
+diff --git a/package/cairn/src/linux/task-spaces.ts b/package/cairn/src/linux/task-spaces.ts
+index 196bfcd..bb1e72e 100644
+--- a/package/cairn/src/linux/task-spaces.ts
++++ b/package/cairn/src/linux/task-spaces.ts
+@@ -187,8 +187,8 @@ export class LinuxTaskSpaces {
+     this.spaces.set(space.id, space);
+     return { ...space };
+   }
+-  async closeTaskSpace(id: number) {
+-    const space = this.require(id);
++  async closeTaskSpace(id: number, desktop = false) {
++    const space = this.require(id, !desktop);
+     const shellBacked =
+       space.shellPartitionBacked === true ||
+       Boolean(this.useShellPartitions?.());
+diff --git a/package/cairn/src/page-model.ts b/package/cairn/src/page-model.ts
+index d762b63..924b658 100644
+--- a/package/cairn/src/page-model.ts
++++ b/package/cairn/src/page-model.ts
+@@ -1624,6 +1624,8 @@ class TaskSpace {
+       );
+       if (outcome.resumed) {
+         await this.#invalidateSpaceCaches();
++        if (process.env.OMASPACES_CTL)
++          await this.captureUserBoundary(captureUserBoundaryToken);
+       }
+       return outcome;
+     }

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OmaSpaces
+Comment=Pick a browser space, take it over or hand it back
+Comment[pl]=Wybierz przestrzeń przeglądarki, przejmij ją albo oddaj agentowi
+Comment[da]=Vælg et rum, overtag det, eller giv styringen tilbage til agenten
+Exec=omaspaces panel
+Icon=omaspaces-panel
+Terminal=false
+Categories=Utility;
+StartupWMClass=omaspaces-panel

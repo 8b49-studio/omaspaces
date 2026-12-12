@@ -1,0 +1,102 @@
+NOTICE
+======
+
+Cairn
+-----
+
+Cairn is an independent Linux Chrome/CDP host for the open-source ego-browser
+harness. It was formerly published on GitHub as `ego-lite-linux`; the old URLs
+redirect to https://github.com/tomato991/cairn-browser.
+
+The product name "Cairn", the `cairn` command and the Cairn icon
+(`docs/assets/cairn.svg`) are original to this project. Compatibility with the
+upstream harness is deliberate: `globalThis.ego`, the 16 helper methods, the
+`role "name" [ref=N]` snapshot format and the `ego-browser` command name are
+kept as a stable contract, and the `EGO_*` environment variables retain their
+names (`CAIRN_*` aliases may be added later).
+
+Upstream attribution
+--------------------
+
+Cairn is derived from citrolabs/ego-lite
+(https://github.com/citrolabs/ego-lite), distributed under the MIT License.
+It began as an unofficial Linux port of that project.
+
+This repository is not affiliated with, endorsed by, or sponsored by CitroLabs.
+The upstream project is the original work; see LICENSE for the upstream
+copyright notice and the MIT terms that cover this repository as a whole.
+
+Vendored sources
+----------------
+
+The files below come from upstream pull request #291
+(https://github.com/citrolabs/ego-lite/pull/291). They remain copyright their
+original authors and are licensed under the MIT License. Each file keeps a
+header comment marking it as vendored; see the upstream pull request for the
+original authorship history.
+
+  package/cairn/src/linux/bridge.ts
+  package/cairn/src/linux/bridge.test.mjs
+  package/cairn/src/linux/client.ts
+  package/cairn/src/linux/client.test.mjs
+  package/cairn/src/linux/host.ts
+  package/cairn/src/linux/host.test.mjs
+  package/cairn/src/linux/index.ts
+  package/cairn/src/linux/launcher.ts
+  package/cairn/src/linux/snapshot-ax.ts
+  package/cairn/src/linux/snapshot-ax.test.mjs
+  package/cairn/src/linux/task-spaces.ts
+  package/cairn/src/linux/task-spaces.test.mjs
+  package/cairn/src/linux/transport.test.mjs
+
+Changes in this fork
+--------------------
+
+Starting from the vendored Linux host, this fork adds and changes:
+
+- Linux host: persistent Chrome ownership over `--remote-debugging-pipe`, task
+  spaces, per-profile directories, desktop entry and `cairn open/stop`
+  (compat alias: `ego-browser open/stop`).
+- Performance and token work: snapshot pruning modes, diff snapshots, settle
+  detection, semantic table/list compression and a fixture-based benchmark.
+- Locators and fingerprints: structured stale-ref fingerprints, unique-only
+  self-healing, OOPIF-aware snapshots.
+- Security: default-deny permissions, upload/download policy, encrypted
+  credential and storage-state bundles, JSONL audit, confirmed action classes.
+- MCP: a dependency-free stdio MCP server over the same core API.
+- Network observation: per-page XHR/fetch ring buffer with redaction and
+  response-body access.
+- Crash recovery: per-instance supervision, space/tab restore, stale refs.
+- Isolation: shared, ephemeral and process-per-profile modes with queues,
+  quotas and account locks.
+- Policy: host-side origin and action-class rules with credential references.
+- Tests: unit, fixture and real-browser E2E suites for the items above.
+
+Trademarks
+----------
+
+"ego", "ego lite", "CitroLabs", and the ego and ego lite logos are trademarks
+or registered trademarks of their respective owners. They are used here only to
+identify the upstream project Cairn derives from and to give attribution.
+This repository grants no trademark rights, and nothing in it should be read as
+an endorsement by CitroLabs. Cairn is not a CitroLabs product, and the name
+does not imply any affiliation with the upstream vendor.
+
+Third-party components
+----------------------
+
+- acorn (MIT): runtime dependency, used to parse JSDoc for `help()`.
+- Development dependencies (rollup, esbuild, typescript, prettier, lefthook,
+  `@rollup/*`, `@types/node`, tslib) are recorded in
+  `package/cairn/package-lock.json`, each under its own license.
+- Node.js is required at runtime and is not distributed by this repository. The
+  `.deb` build script bundles the Node runtime of the build machine; that copy
+  remains under the Node.js license.
+- Google Chrome or Chromium is required at runtime and is not distributed here.
+- Patrick Hand font (SIL Open Font License 1.1): used only by the upstream
+  star-history assets this fork removed. The license is retained at
+  `FONT-LICENSE.txt` for provenance.
+- Images under `docs/upstream/` are upstream CitroLabs documentation assets,
+  included unmodified for attribution of the upstream project; see
+  `docs/upstream/README.md`. `docs/assets/cairn.svg` is the original Cairn
+  icon. Images are not part of the runtime package.

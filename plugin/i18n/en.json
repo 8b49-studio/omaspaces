@@ -1,0 +1,41 @@
+{
+  "tooltip.title": "OmaSpaces (%1)",
+  "tooltip.unavailable": "Status unavailable",
+  "tooltip.idle": "No open Spaces",
+  "tooltip.waiting": {
+    "one": "%1 Space is waiting for you",
+    "other": "%1 Spaces are waiting for you"
+  },
+  "tooltip.agent": {
+    "one": "Agent at work in %1 Space",
+    "other": "Agent at work in %1 Spaces"
+  },
+  "tooltip.human": {
+    "one": "%1 Space in your hands",
+    "other": "%1 Spaces in your hands"
+  },
+  "tooltip.kept": {
+    "one": "%1 Space kept",
+    "other": "%1 Spaces kept"
+  },
+  "overview.new": "New space",
+  "overview.waiting": "Waiting for you",
+  "overview.human": "In your hands",
+  "overview.agent": "Agent at work",
+  "overview.kept": "Kept",
+  "overview.preview": "No preview",
+  "overview.back": "Hand back",
+  "overview.select": "Select",
+  "overview.choose": "Choose a Space",
+  "overview.close": "Close",
+  "overview.error": "Could not switch. Try again.",
+  "overview.temp": "Temporary",
+  "overview.open": "Open Spaces",
+  "overview.settings": "OmaSpaces settings",
+  "overview.pin": "Pin for this session",
+  "overview.unpin": "Unpin",
+  "overview.openWindow": "Open in a separate window",
+  "overview.confirm": "Close this Space?",
+  "overview.return": "Hand back to agent",
+  "overview.limit": "Limit of 8 Spaces"
+}

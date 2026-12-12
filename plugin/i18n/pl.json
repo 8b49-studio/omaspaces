@@ -1,0 +1,49 @@
+{
+  "tooltip.title": "OmaSpaces (%1)",
+  "tooltip.unavailable": "Stan niedostępny",
+  "tooltip.idle": "Brak otwartych przestrzeni",
+  "tooltip.waiting": {
+    "one": "%1 przestrzeń czeka na Ciebie",
+    "few": "%1 przestrzenie czekają na Ciebie",
+    "many": "%1 przestrzeni czeka na Ciebie",
+    "other": "%1 przestrzeni czeka na Ciebie"
+  },
+  "tooltip.agent": {
+    "one": "Agent pracuje w %1 przestrzeni",
+    "few": "Agent pracuje w %1 przestrzeniach",
+    "many": "Agent pracuje w %1 przestrzeniach",
+    "other": "Agent pracuje w %1 przestrzeni"
+  },
+  "tooltip.human": {
+    "one": "%1 przestrzeń w Twoich rękach",
+    "few": "%1 przestrzenie w Twoich rękach",
+    "many": "%1 przestrzeni w Twoich rękach",
+    "other": "%1 przestrzeni w Twoich rękach"
+  },
+  "tooltip.kept": {
+    "one": "%1 zachowana przestrzeń",
+    "few": "%1 zachowane przestrzenie",
+    "many": "%1 zachowanych przestrzeni",
+    "other": "%1 zachowanej przestrzeni"
+  },
+  "overview.new": "Nowa przestrzeń",
+  "overview.waiting": "Czeka na Ciebie",
+  "overview.human": "W Twoich rękach",
+  "overview.agent": "Agent pracuje",
+  "overview.kept": "Zachowana",
+  "overview.preview": "Brak podglądu",
+  "overview.back": "Oddaj",
+  "overview.select": "Wybierz",
+  "overview.choose": "Wybierz przestrzeń",
+  "overview.close": "Zamknij",
+  "overview.error": "Nie udało się przełączyć. Spróbuj ponownie.",
+  "overview.temp": "Tymczasowa",
+  "overview.open": "Otwórz Spaces",
+  "overview.settings": "Ustawienia OmaSpaces",
+  "overview.pin": "Przypnij na czas sesji",
+  "overview.unpin": "Odepnij",
+  "overview.openWindow": "Otwórz w osobnym oknie",
+  "overview.confirm": "Zamknąć przestrzeń?",
+  "overview.return": "Oddaj agentowi",
+  "overview.limit": "Limit 8 przestrzeni"
+}

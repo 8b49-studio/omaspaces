@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "omaspaces.browser",
+  "name": "OmaSpaces",
+  "version": "0.5.0",
+  "author": "Mateusz Ruszkowski",
+  "license": "MIT",
+  "description": "Shows when an agent's browser Space is waiting for you, and opens the OmaSpaces picker",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "OmaSpaces",
+    "description": "Agent browser Spaces: a count when one waits for you, a click to open the picker",
+    "category": "AI",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": { "hideWhenIdle": false, "chromeOverview": true, "previews": true },
+    "schema": [
+      { "key": "hideWhenIdle", "type": "boolean", "label": "Hide when no Space is open", "defaultValue": false },
+      { "key": "chromeOverview", "type": "boolean", "label": "Show Spaces on Chrome windows", "defaultValue": true },
+      { "key": "previews", "type": "boolean", "label": "Show window previews in the overview", "defaultValue": true }
+    ]
+  }
+}
