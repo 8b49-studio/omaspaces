@@ -242,6 +242,17 @@ ApplicationWindow {
                 Layout.bottomMargin: 14
                 spacing: 12
 
+                Image {
+                    objectName: "appIcon"
+                    visible: win.settings || win.width >= 456 * win.layoutScale
+                    source: "qrc:/omaspaces-panel.svg"
+                    sourceSize.width: 96
+                    sourceSize.height: 96
+                    Layout.preferredWidth: Math.round(38 * win.layoutScale)
+                    Layout.preferredHeight: Layout.preferredWidth
+                    Accessible.ignored: true
+                }
+
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2

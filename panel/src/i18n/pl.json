@@ -1,4 +1,10 @@
 {
+  "Show sign-in email": "Pokaż e-mail do logowania",
+  "Sign-in email": "E-mail do logowania",
+  "Copy": "Kopiuj",
+  "Copied": "Skopiowano",
+  "Hide": "Ukryj",
+  "Email unavailable": "Adres e-mail niedostępny",
   "%1 · on screen": "%1 · na ekranie",
   "%Ln spaces are waiting for you": {
     "one": "%Ln przestrzeń czeka na Ciebie",
@@ -70,16 +76,18 @@
   "Profile created": "Profil utworzony",
   "Import from a browser": "Import z przeglądarki",
   "Looking for local profiles…": "Szukam lokalnych profili…",
-  "No profiles found in Chrome, Chromium or Brave.": "Nie znaleziono profili w Chrome, Chromium ani Brave.",
   "Bookmarks %1   ·   Visits %2   ·   Store links %3": "Zakładki %1   ·   Wizyty %2   ·   Linki do sklepu %3",
   "Source profile": "Profil źródłowy",
   "New profile name": "Nazwa nowego profilu",
   "Bookmarks": "Zakładki",
   "Browsing history": "Historia przeglądania",
   "Extension links in bookmarks": "Linki do rozszerzeń w zakładkach",
-  "Sign in again on each site. Passwords and cookies stay in the source browser. Install extensions from the saved links.": "Hasła i cookies zostają w przeglądarce źródłowej. Zaloguj się ponownie w witrynach. Rozszerzenia zainstalujesz z zapisanych linków.",
   "Confirm in the system dialog, then wait for the import to finish.": "Potwierdź w oknie systemowym i poczekaj na zakończenie importu.",
   "Done": "Gotowe",
   "Scan again": "Szukaj ponownie",
-  "Import…": "Importuj…"
+  "Import…": "Importuj…",
+  "No supported browser profiles found.": "Nie znaleziono profili obsługiwanych przeglądarek.",
+  "Email hint for sign-in": "Podpowiedź e-mail przy logowaniu",
+  "Find the email hint for this profile in OmaSpaces settings. OmaSpaces never sends it to websites automatically.": "Podpowiedź e-mail znajdziesz w ustawieniach OmaSpaces po wybraniu tego profilu. OmaSpaces nie wysyła jej automatycznie do witryn.",
+  "Passwords and cookies stay in the source browser. Sign in again on each site.": "Hasła i cookies zostają w przeglądarce źródłowej. Zaloguj się ponownie w witrynach."
 }

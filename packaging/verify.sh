@@ -17,7 +17,7 @@ for name in omaspaces omaspaces-bin; do
   mkdir "$root"
   bsdtar -xf "$package" -C "$root"
   [[ -d $root/usr && ! -e $root/etc && ! -e $root/home ]]
-  for notice in LICENSE LICENSE.cairn NOTICE.cairn LICENSE.acorn; do
+  for notice in LICENSE LICENSE.cairn LICENSE.t3code NOTICE.cairn LICENSE.acorn; do
     test -s "$root/usr/share/licenses/$name/$notice"
   done
   test -s "$root/usr/share/polkit-1/actions/org.omaspaces.import-data.policy"

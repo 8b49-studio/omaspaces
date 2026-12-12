@@ -40,12 +40,19 @@ def authorize() -> None:
         raise ImportFailure("Authorization unavailable")
 
 
+# Linux browser catalog, root selection and profile discovery adapted from
+# pingdotgg/t3code, apps/desktop/src/preview/BrowserImport/Sources.ts
+# b3afee694827628648dc7e9f069d60f63a960403, MIT, see LICENSE.t3code.
 BROWSERS = {
     "chrome": ("Google Chrome", "google-chrome"),
     "chromium": ("Chromium", "chromium"),
+    "edge": ("Microsoft Edge", "microsoft-edge"),
     "brave": ("Brave", "BraveSoftware/Brave-Browser"),
+    "vivaldi": ("Vivaldi", "vivaldi"),
+    "opera": ("Opera", "opera"),
+    "helium": ("Helium", "net.imput.helium"),
 }
-CATEGORIES = {"bookmarks", "history", "extensions"}
+CATEGORIES = {"bookmarks", "history", "extensions", "emailHint"}
 HISTORY_ERROR = "History unavailable. Close the source browser and retry."
 
 
@@ -98,39 +105,82 @@ def extension_name(folder: Path) -> str:
     return folder.name
 
 
+def config_home(variable: str, fallback: Path) -> Path:
+    config = Path(os.environ.get(variable, ""))
+    return config if config.is_absolute() else fallback
+
+
+def profile_cache(root: Path) -> dict:
+    try:
+        cache = read_json(root / "Local State")["profile"]["info_cache"]
+        return cache if isinstance(cache, dict) else {}
+    except (ImportFailure, KeyError, TypeError, ValueError, OSError, RecursionError):
+        return {}
+
+
+def email_hint(value) -> str:
+    if not isinstance(value, str) or len(value) > 254:
+        return ""
+    local, _, domain = value.partition("@")
+    if not re.fullmatch(r"[a-zA-Z0-9._+%-]{1,64}", local) or local.startswith(".") or local.endswith(".") or ".." in local:
+        return ""
+    labels = domain.split(".")
+    if len(labels) < 2 or not all(re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
+                                  for label in labels):
+        return ""
+    return value
+
+
 def sources():
-    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    config = config_home("XDG_CONFIG_HOME", Path.home() / ".config")
+    chrome_config = config_home("CHROME_CONFIG_HOME", config)
     for key, (browser, directory) in BROWSERS.items():
-        root = config / directory
+        root = (chrome_config if key in ("chrome", "chromium") else config) / directory
+        if not ordinary(root, directory=True):
+            continue
+        cache = profile_cache(root)
         try:
-            cache = read_json(root / "Local State")["profile"]["info_cache"]
-        except (ImportFailure, KeyError, TypeError, ValueError, OSError):
-            continue
-        if not isinstance(cache, dict):
-            continue
-        for leaf, info in sorted(cache.items()):
+            entries = os.listdir(root)
+        except OSError:
+            entries = []
+        for leaf in sorted(cache.keys() | set(entries)):
             if not re.fullmatch(r"Default|Profile [0-9]+", leaf):
                 continue
             folder = root / leaf
             if not ordinary(folder, directory=True):
                 continue
-            name = info.get("name") if isinstance(info, dict) else None
+            info = cache.get(leaf)
+            if not isinstance(info, dict):
+                info = {}
+            name = info.get("name")
             if not isinstance(name, str) or not name.strip() or "@" in name or not name.isprintable():
                 name = leaf
+            email = email_hint(info.get("user_name"))
             try:
                 available = {
                     "bookmarks": ordinary(folder / "Bookmarks"),
                     "history": ordinary(folder / "History"),
                     "extensions": any(extension_ids(folder / "Extensions")),
+                    "emailHint": bool(email),
                 }
             except OSError:
+                continue
+            if leaf not in cache and not any(available.values()):
                 continue
             yield {
                 "id": f"{key}:{leaf}",
                 "name": name.strip()[:96],
                 "browser": browser,
                 **available,
-            }, folder
+            }, folder, email
+
+
+def selected_source(source_id: str):
+    for info, folder, email in sources():
+        if info["id"] == source_id:
+            stat = folder.stat()
+            return info, folder, email, (stat.st_dev, stat.st_ino)
+    raise ImportFailure("Unknown source profile")
 
 
 # Omit authentication, account recovery and sensitive deep links. In particular
@@ -266,7 +316,7 @@ def write_history(source: Path, destination: Path, scratch: Path) -> int:
 def new_profile(profiles: Path, label: str):
     name = label.strip()
     key = re.sub("[^a-z0-9_]", "-", name.lower()).strip("-")
-    if (len(name.encode()) > 96 or any(unicodedata.category(c) == "Cc" for c in label)
+    if ("@" in name or len(name.encode()) > 96 or any(unicodedata.category(c) == "Cc" for c in label)
             or not re.fullmatch("[a-z0-9][a-z0-9_-]{0,31}", key) or key == "default"):
         raise ImportFailure("Invalid profile name")
     if profiles.is_symlink() or (profiles.exists() and not ordinary(profiles, directory=True)):
@@ -282,10 +332,7 @@ def new_profile(profiles: Path, label: str):
 
 
 def import_profile(state: Path, source_id: str, label: str, selected: str):
-    info, source = next(((meta, folder) for meta, folder in sources() if meta["id"] == source_id),
-                        (None, None))
-    if not info:
-        raise ImportFailure("Unknown source profile")
+    info, source, email, identity = selected_source(source_id)
     kinds = set(selected.split(","))
     if not kinds <= CATEGORIES or not all(info[k] for k in kinds):
         raise ImportFailure("Choose available data")
@@ -294,6 +341,11 @@ def import_profile(state: Path, source_id: str, label: str, selected: str):
     profiles = state / "profiles"
     profile = new_profile(profiles, label)
     authorize()
+    current, folder, hint, current_identity = selected_source(source_id)
+    if folder != source or identity != current_identity or hint != email or current["name"] != info["name"]:
+        raise ImportFailure("Unknown source profile")
+    if not all(current[k] for k in kinds):
+        raise ImportFailure("Import failed")
 
     counts = dict.fromkeys(CATEGORIES, 0)
     with tempfile.TemporaryDirectory(prefix=".import-", dir=state) as temp:
@@ -301,6 +353,11 @@ def import_profile(state: Path, source_id: str, label: str, selected: str):
         draft = scratch / "profile"
         data = draft / "data/Default"
         data.mkdir(parents=True, mode=0o700)
+        if "emailHint" in kinds:
+            with os.fdopen(os.open(draft / "email-hint.txt", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
+                           "w", encoding="ascii") as file:
+                file.write(hint)
+            counts["emailHint"] = 1
         if "history" in kinds:
             try:
                 counts["history"] = write_history(source / "History", data / "History", scratch)
@@ -329,7 +386,7 @@ def main(args):
     os.umask(0o077)
     try:
         if len(args) == 2 and args[1] == "import-sources":
-            output = [meta for meta, _ in sources()]
+            output = [meta for meta, _, _ in sources()]
         elif len(args) == 5 and args[1] == "import-profile":
             output = import_profile(Path(args[0]), *args[2:])
         else:

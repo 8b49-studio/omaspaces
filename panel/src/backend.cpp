@@ -1,11 +1,16 @@
 #include "backend.h"
 
+#include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaEnum>
 #include <algorithm>
 #include <QVariantMap>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -57,6 +62,43 @@ QVariantList Backend::profiles() const {
     for (const Profile &profile : m_profiles)
         profiles << QVariantMap{{"id", profile.id}, {"name", profile.name}};
     return profiles;
+}
+
+QString Backend::hintPath(const QString &id) const {
+    static const QRegularExpression profileId(R"(^[a-z0-9][a-z0-9_-]{0,31}\z)");
+    if (m_marker.isEmpty() || !profileId.match(id).hasMatch()
+        || std::none_of(m_profiles.cbegin(), m_profiles.cend(), [&](const Profile &p) { return p.id == id; }))
+        return {};
+    const auto root = QFileInfo(m_marker).absolutePath();
+    const auto profiles = root + "/profiles";
+    const auto folder = profiles + "/" + id;
+    if (QFileInfo(root).isSymLink() || QFileInfo(profiles).isSymLink() || QFileInfo(folder).isSymLink())
+        return {};
+    return folder + "/email-hint.txt";
+}
+
+bool Backend::hasLoginHint(const QString &id) const {
+    const auto path = hintPath(id);
+    if (path.isEmpty()) return false;
+    const QFileInfo info(path);
+    return !info.isSymLink() && info.isFile() && info.size() > 0 && info.size() <= 254;
+}
+
+QString Backend::loginHint(const QString &id) const {
+    const auto path = hintPath(id);
+    if (path.isEmpty()) return {};
+    const int fd = ::open(QFile::encodeName(path).constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0) return {};
+    struct stat s{};
+    char data[255];
+    const bool valid = ::fstat(fd, &s) == 0 && S_ISREG(s.st_mode) && s.st_uid == ::getuid()
+        && !(s.st_mode & 0077) && s.st_nlink == 1 && s.st_size > 0 && s.st_size <= 254;
+    const auto length = valid ? ::read(fd, data, sizeof data) : -1;
+    ::close(fd);
+    if (length <= 0 || length != s.st_size) return {};
+    const auto hint = QString::fromLatin1(data, length);
+    static const QRegularExpression address(R"(^[a-zA-Z0-9._+%-]{1,64}@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+\z)");
+    return address.match(hint).hasMatch() ? hint : QString();
 }
 
 QString Backend::problem() const {

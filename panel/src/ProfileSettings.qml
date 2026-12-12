@@ -17,7 +17,22 @@ Item {
     readonly property bool ready: visible && !panel.blocked && !backend.busy
     readonly property bool canOpen: ready && selected !== null
     readonly property int index: selected ? profiles.findIndex(p => p.id === selected.id) : -1
-    readonly property bool compact: height < 385 * panel.layoutScale
+    readonly property bool compact: height < (profiles.length > 2 ? 455 : 385) * panel.layoutScale
+    // Keep the address out of the model, and reveal it only on request.
+    property string revealedEmail
+    property bool copied: false
+    property bool hintUnavailable: false
+    function hideHint() {
+        revealedEmail = ""
+        hintUnavailable = false
+        copied = false
+    }
+    onSelectedChanged: hideHint()
+    onVisibleChanged: hideHint()
+    Connections {
+        target: page.panel
+        function onActiveChanged() { if (!page.panel.active) page.hideHint() }
+    }
 
     function selectDefault() {
         chosenId = backend.defaultProfile
@@ -134,11 +149,14 @@ Item {
             }
             onModelChanged: Qt.callLater(alignSelection)
             onVisibleChanged: if (visible) Qt.callLater(alignSelection)
+            onHeightChanged: if (visible) Qt.callLater(alignSelection)
             Connections {
                 target: page
                 function onIndexChanged() { Qt.callLater(profilesList.alignSelection) }
             }
             ScrollBar.vertical: ScrollBar {
+                id: scroll
+                implicitWidth: 6
                 policy: profilesList.contentHeight > profilesList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
             }
             boundsBehavior: Flickable.StopAtBounds
@@ -159,7 +177,7 @@ Item {
                 required property var modelData
                 readonly property bool chosen: modelData.id === page.selected?.id
                 readonly property bool preferred: modelData.id === backend.defaultProfile
-                width: ListView.view.width
+                width: ListView.view.width - (scroll.visible ? scroll.width + 3 : 0)
                 height: Math.round((page.compact ? 40 : 48) * page.panel.layoutScale)
                 focusPolicy: Qt.NoFocus
                 Accessible.name: modelData.name + (preferred ? ", " + qsTr("Default") : "")
@@ -231,6 +249,56 @@ Item {
                 text: qsTr("New space")
                 enabled: page.canOpen
                 onClicked: backend.open(page.selected.id)
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            visible: page.visible && page.selected !== null && backend.hasLoginHint(page.selected.id)
+            Action {
+                objectName: "showEmailHint"
+                Layout.fillWidth: true
+                visible: !page.revealedEmail
+                text: page.hintUnavailable ? qsTr("Email unavailable") : qsTr("Show sign-in email")
+                key: "@"
+                link: true
+                enabled: page.canOpen
+                onClicked: {
+                    page.revealedEmail = backend.loginHint(page.selected.id)
+                    page.hintUnavailable = !page.revealedEmail
+                }
+            }
+            TextInput {
+                id: email
+                objectName: "emailHintText"
+                Layout.fillWidth: true
+                visible: !!page.revealedEmail
+                text: page.revealedEmail
+                readOnly: true
+                selectByMouse: true
+                color: theme.foreground
+                font.pixelSize: Math.round(13 * page.panel.textScale)
+                clip: true
+                Accessible.name: qsTr("Sign-in email")
+            }
+            Action {
+                objectName: "copyEmailHint"
+                visible: email.visible
+                enabled: page.canOpen
+                text: page.copied ? qsTr("Copied") : qsTr("Copy")
+                onClicked: {
+                    email.selectAll()
+                    email.copy()
+                    email.deselect()
+                    page.copied = true
+                }
+            }
+            Action {
+                objectName: "hideEmailHint"
+                visible: email.visible
+                text: qsTr("Hide")
+                onClicked: page.hideHint()
             }
         }
 

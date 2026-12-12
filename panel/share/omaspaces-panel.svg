@@ -1,6 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#FFD60A"/>
-  <rect x="14" y="16" width="36" height="8" rx="4" fill="#0e0e10"/>
-  <rect x="14" y="28" width="36" height="8" rx="4" fill="#0e0e10" opacity=".55"/>
-  <rect x="14" y="40" width="36" height="8" rx="4" fill="#0e0e10" opacity=".3"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>OmaSpaces</title>
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0.75" y2="1">
+      <stop stop-color="#023c30"/>
+      <stop offset="1" stop-color="#001f19"/>
+    </linearGradient>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#26f2be"/>
+      <stop offset=".065" stop-color="#038365"/>
+      <stop offset=".22" stop-color="#04563f"/>
+      <stop offset="1" stop-color="#00332b"/>
+    </linearGradient>
+    <linearGradient id="jade" x1=".39" y1="0" x2=".49" y2="1">
+      <stop stop-color="#dffff7"/>
+      <stop offset=".045" stop-color="#98f6cd"/>
+      <stop offset=".32" stop-color="#71eebf"/>
+      <stop offset=".75" stop-color="#07c79b"/>
+      <stop offset="1" stop-color="#009171"/>
+    </linearGradient>
+    <linearGradient id="bead" x1="0" y1="0" x2=".6" y2="1">
+      <stop stop-color="#ffe76c"/>
+      <stop offset=".55" stop-color="#ffcb15"/>
+      <stop offset="1" stop-color="#f2a700"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="7" width="96" height="92" rx="21" fill="url(#frame)"/>
+  <rect x="9.5" y="10.5" width="89" height="85" rx="17.5" fill="url(#back)"/>
+  <g fill="#ccffe9">
+    <circle cx="22" cy="21" r="3.1"/>
+    <circle cx="31" cy="21" r="3.1"/>
+  </g>
+  <rect x="20" y="25" width="102" height="96" rx="22" fill="url(#frame)"/>
+  <rect x="23.5" y="28.5" width="95" height="89" rx="18.5" fill="url(#jade)"/>
+  <path d="M80.4 47.15A27.5 27.5 0 1 0 96.85 63.6" fill="none" stroke="#002c23" stroke-width="10.5" stroke-linecap="round"/>
+  <circle cx="90.45" cy="53.55" r="5.6" fill="url(#bead)"/>
 </svg>

@@ -1,4 +1,10 @@
 {
+  "Show sign-in email": "Vis mail til login",
+  "Sign-in email": "Mail til login",
+  "Copy": "Kopiér",
+  "Copied": "Kopieret",
+  "Hide": "Skjul",
+  "Email unavailable": "Mail ikke tilgængelig",
   "%1 · on screen": "%1 · på skærmen",
   "%Ln spaces are waiting for you": { "one": "%Ln rum venter på dig", "other": "%Ln rum venter på dig" },
   "Agent at work": "Agenten arbejder",
@@ -65,16 +71,18 @@
   "Profile created": "Profil oprettet",
   "Import from a browser": "Importér fra en browser",
   "Looking for local profiles…": "Søger efter lokale profiler…",
-  "No profiles found in Chrome, Chromium or Brave.": "Ingen profiler fundet i Chrome, Chromium eller Brave.",
   "Bookmarks %1   ·   Visits %2   ·   Store links %3": "Bogmærker %1   ·   Besøg %2   ·   Butikslinks %3",
   "Source profile": "Kildeprofil",
   "New profile name": "Navn på ny profil",
   "Bookmarks": "Bogmærker",
   "Browsing history": "Browserhistorik",
   "Extension links in bookmarks": "Links til udvidelser i bogmærker",
-  "Sign in again on each site. Passwords and cookies stay in the source browser. Install extensions from the saved links.": "Adgangskoder og cookies forbliver i kildebrowseren. Log ind igen på webstederne. Brug de gemte links til at installere udvidelser.",
   "Confirm in the system dialog, then wait for the import to finish.": "Bekræft i systemdialogen, og vent på at importen er færdig.",
   "Done": "Færdig",
   "Scan again": "Søg igen",
-  "Import…": "Importér…"
+  "Import…": "Importér…",
+  "No supported browser profiles found.": "Ingen understøttede browserprofiler fundet.",
+  "Email hint for sign-in": "Husk e-mailadresse til login",
+  "Find the email hint for this profile in OmaSpaces settings. OmaSpaces never sends it to websites automatically.": "Du finder profilens e-mailadresse i indstillingerne i OmaSpaces. OmaSpaces sender den aldrig automatisk til websteder.",
+  "Passwords and cookies stay in the source browser. Sign in again on each site.": "Adgangskoder og cookies bliver i kildebrowseren. Log ind igen på webstederne."
 }

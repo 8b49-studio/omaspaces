@@ -1,4 +1,6 @@
+#include <QClipboard>
 #include <QDir>
+#include <QIcon>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -989,6 +991,76 @@ private slots:
         QTRY_VERIFY(lines(dir.filePath("lists")) > initialReads);
         QVERIFY(panel.find("importButton")->isEnabled());
         QCOMPARE(calls(dir), QStringList({"import-sources"}));
+        QVERIFY2(panel.warnings.isEmpty(), qPrintable(panel.warnings.join('\n')));
+    }
+
+    void iconScalesInThePickerAndLauncher() {
+        QIcon mark(":/omaspaces-panel.svg");
+        for (int size : {16, 24, 32, 48, 128}) {
+            const QImage image = mark.pixmap(size, size).toImage();
+            QVERIFY(!image.isNull());
+            QCOMPARE(image.pixelColor(0, 0).alpha(), 0);
+            const auto center = image.pixelColor(image.width() / 2, image.height() / 2);
+            QVERIFY(center.alpha() == 255 && center.green() > center.red());
+        }
+    }
+
+    void emailHintIsLocalAndHiddenUntilRequested() {
+        QTemporaryDir dir;
+        const QString command = fakeOmaspaces(dir.path());
+        const auto marker = dir.filePath("desktop.changed");
+        const auto hint = dir.filePath("profiles/home/email-hint.txt");
+        QVERIFY(QDir().mkpath(dir.filePath("profiles/home")));
+        QVERIFY(QDir().mkpath(dir.filePath("profiles/work")));
+        QVERIFY(write(marker, ""));
+        QVERIFY(write(hint, "home+qa@example.org"));
+        QVERIFY(QFile::setPermissions(hint, QFile::ReadOwner | QFile::WriteOwner));
+        QVERIFY(QFile::link(hint, dir.filePath("profiles/work/email-hint.txt")));
+        QVERIFY(put(dir.filePath("list.json"), listing({}, {profile("home", "Home"), profile("work", "Work")}, "home")));
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        Backend backend(command, marker);
+        Panel panel(translator, theme, backend);
+        auto *window = panel.window;
+        QVERIFY(window);
+        window->resize(410, 420);
+        QTRY_VERIFY(backend.loaded());
+        QVERIFY(backend.loginHint("../home").isEmpty());
+        QVERIFY(backend.loginHint("work").isEmpty());
+        QVERIFY(!backend.hasLoginHint("work"));
+        QVERIFY(!backend.hasLoginHint("missing"));
+        QVERIFY(!QJsonArray::fromVariantList(backend.profiles()).first().toObject().contains("email"));
+        QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
+        const auto click = [&](const char *name) {
+            auto *button = panel.find(name);
+            QVERIFY(button && button->isVisible() && button->isEnabled());
+            QVERIFY(!window->grabWindow().isNull());
+            QTest::mouseClick(window, Qt::LeftButton, {}, button->mapToScene(button->boundingRect().center()).toPoint());
+        };
+        QTRY_VERIFY(panel.find("showEmailHint")->isVisible());
+        QVERIFY(panel.text("emailHintText").isEmpty());
+        click("showEmailHint");
+        QTRY_COMPARE(panel.text("emailHintText"), "home+qa@example.org");
+        if (QGuiApplication::platformName() == "offscreen") {
+            click("copyEmailHint");
+            QCOMPARE(QGuiApplication::clipboard()->text(), "home+qa@example.org");
+            QGuiApplication::clipboard()->clear();
+        }
+        click("hideEmailHint");
+        QVERIFY(panel.text("emailHintText").isEmpty());
+        click("showEmailHint");
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(panel.text("emailHintText").isEmpty());
+        QVERIFY(!panel.find("showEmailHint")->isVisible());
+        QTest::keyClick(window, Qt::Key_Up);
+        click("showEmailHint");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(panel.text("emailHintText").isEmpty());
+        QVERIFY(QFile::setPermissions(hint, QFile::ReadOwner | QFile::ReadGroup | QFile::WriteOwner));
+        QVERIFY(backend.loginHint("home").isEmpty());
+        QVERIFY(write(hint, "user@example.org\nother@example.org"));
+        QVERIFY(QFile::setPermissions(hint, QFile::ReadOwner | QFile::WriteOwner));
+        QVERIFY(backend.loginHint("home").isEmpty());
         QVERIFY2(panel.warnings.isEmpty(), qPrintable(panel.warnings.join('\n')));
     }
 

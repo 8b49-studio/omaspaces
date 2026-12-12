@@ -1,4 +1,10 @@
 {
+  "Show sign-in email": "Show sign-in email",
+  "Sign-in email": "Sign-in email",
+  "Copy": "Copy",
+  "Copied": "Copied",
+  "Hide": "Hide",
+  "Email unavailable": "Email unavailable",
   "%1 · on screen": "%1 · on screen",
   "%Ln spaces are waiting for you": { "one": "%Ln space is waiting for you", "other": "%Ln spaces are waiting for you" },
   "Agent at work": "Agent at work",
@@ -65,16 +71,18 @@
   "Profile created": "Profile created",
   "Import from a browser": "Import from a browser",
   "Looking for local profiles…": "Looking for local profiles…",
-  "No profiles found in Chrome, Chromium or Brave.": "No profiles found in Chrome, Chromium or Brave.",
   "Bookmarks %1   ·   Visits %2   ·   Store links %3": "Bookmarks %1   ·   Visits %2   ·   Store links %3",
   "Source profile": "Source profile",
   "New profile name": "New profile name",
   "Bookmarks": "Bookmarks",
   "Browsing history": "Browsing history",
   "Extension links in bookmarks": "Extension links in bookmarks",
-  "Sign in again on each site. Passwords and cookies stay in the source browser. Install extensions from the saved links.": "Sign in again on each site. Passwords and cookies stay in the source browser. Install extensions from the saved links.",
   "Confirm in the system dialog, then wait for the import to finish.": "Confirm in the system dialog, then wait for the import to finish.",
   "Done": "Done",
   "Scan again": "Scan again",
-  "Import…": "Import…"
+  "Import…": "Import…",
+  "No supported browser profiles found.": "No supported browser profiles found.",
+  "Email hint for sign-in": "Email hint for sign-in",
+  "Find the email hint for this profile in OmaSpaces settings. OmaSpaces never sends it to websites automatically.": "Find the email hint for this profile in OmaSpaces settings. OmaSpaces never sends it to websites automatically.",
+  "Passwords and cookies stay in the source browser. Sign in again on each site.": "Passwords and cookies stay in the source browser. Sign in again on each site."
 }

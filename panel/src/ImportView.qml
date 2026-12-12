@@ -26,8 +26,14 @@ Dialog {
     readonly property bool complete: !!profileImport.result.id
     readonly property var source: profileImport.sources[sourceBox.currentIndex] ?? ({})
     readonly property bool hasSource: !!source.id
+    readonly property var selected: ({
+        bookmarks: bookmarks.enabled && bookmarks.checked,
+        history: history.enabled && history.checked,
+        extensions: extensions.enabled && extensions.checked,
+        emailHint: emailHint.enabled && emailHint.checked
+    })
     readonly property bool canStart: !profileImport.busy && !complete && hasSource && nameInput.text.trim() !== ""
-        && ((bookmarks.enabled && bookmarks.checked) || (history.enabled && history.checked) || (extensions.enabled && extensions.checked))
+        && Object.values(selected).some(value => value)
     readonly property string complaint: {
         switch (profileImport.error) {
         case "": return ""
@@ -76,7 +82,7 @@ Dialog {
                 Layout.fillWidth: true
                 visible: !view.complete && !view.hasSource && !view.complaint
                 wrapMode: Text.Wrap
-                text: profileImport.busy ? qsTr("Looking for local profiles…") : qsTr("No profiles found in Chrome, Chromium or Brave.")
+                text: profileImport.busy ? qsTr("Looking for local profiles…") : qsTr("No supported browser profiles found.")
             }
             Label {
                 Layout.fillWidth: true
@@ -88,12 +94,19 @@ Dialog {
             }
             Label {
                 Layout.fillWidth: true
-                visible: view.complete
+                visible: view.complete && (profileImport.result.bookmarks > 0 || profileImport.result.history > 0 || profileImport.result.extensions > 0)
                 wrapMode: Text.Wrap
                 text: qsTr("Bookmarks %1   ·   Visits %2   ·   Store links %3")
                     .arg(profileImport.result.bookmarks ?? 0)
                     .arg(profileImport.result.history ?? 0)
                     .arg(profileImport.result.extensions ?? 0)
+            }
+            Label {
+                objectName: "emailHintSaved"
+                Layout.fillWidth: true
+                visible: view.complete && profileImport.result.emailHint === 1
+                wrapMode: Text.Wrap
+                text: qsTr("Find the email hint for this profile in OmaSpaces settings. OmaSpaces never sends it to websites automatically.")
             }
             ColumnLayout {
                 visible: !view.complete && profileImport.sources.length > 0
@@ -185,12 +198,21 @@ Dialog {
                     enabled: view.source.extensions === true
                     text: qsTr("Extension links in bookmarks")
                 }
+                CheckBox {
+                    id: emailHint
+                    objectName: "wantEmailHint"
+                    Layout.fillWidth: true
+                    implicitHeight: Math.round(30 * view.scaleFactor)
+                    visible: view.source.emailHint === true
+                    enabled: visible
+                    text: qsTr("Email hint for sign-in")
+                }
             }
 
             Label {
                 Layout.fillWidth: true
-                visible: view.hasSource && !profileImport.importing
-                text: qsTr("Sign in again on each site. Passwords and cookies stay in the source browser. Install extensions from the saved links.")
+                visible: view.hasSource && !profileImport.importing && !view.complaint
+                text: qsTr("Passwords and cookies stay in the source browser. Sign in again on each site.")
                 color: view.quiet
                 font.pixelSize: theme.textSize
                 wrapMode: Text.Wrap
@@ -203,6 +225,7 @@ Dialog {
         bookmarks.checked = source.bookmarks === true
         history.checked = false
         extensions.checked = false
+        emailHint.checked = false
     }
     onSourceChanged: if (source.id) resetChoices()
     component FormButton: AbstractButton {
@@ -263,7 +286,7 @@ Dialog {
                     } else if (!view.hasSource || profileImport.error === "Unknown source profile") {
                         profileImport.discover()
                     } else if (view.canStart) {
-                        profileImport.start(sourceBox.currentIndex, nameInput.text.trim(), bookmarks.checked, history.checked, extensions.checked)
+                        profileImport.start(sourceBox.currentIndex, nameInput.text.trim(), view.selected)
                     }
                 }
             }

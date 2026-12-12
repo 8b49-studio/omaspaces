@@ -23,7 +23,7 @@ public:
     bool busy() const { return m_running.has_value(); }
     bool importing() const { return busy() && m_import; }
     Q_INVOKABLE void discover();
-    Q_INVOKABLE void start(int index, const QString &name, bool bookmarks, bool history, bool extensions);
+    Q_INVOKABLE void start(int index, const QString &name, const QVariantMap &selected);
 
 signals:
     void changed();

@@ -38,7 +38,7 @@ include(GNUInstallDirs)
 install(TARGETS omaspaces-panel RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/omaspaces-panel.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES share/omaspaces-panel.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
-install(FILES ../LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omaspaces)
+install(FILES ../LICENSE ../LICENSE.t3code DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omaspaces)
 
 add_executable(omaspaces-import_tests tests/import_tests.cpp src/resources.qrc)
 target_link_libraries(omaspaces-import_tests PRIVATE omaspaces-panel_core Qt6::Test)

@@ -1,4 +1,4 @@
-# OmaSpaces
+# <img src="panel/share/omaspaces-panel.svg" alt="" width="44" height="44"> OmaSpaces
 
 Let an agent work in Chrome while you work on your desktop. When it needs help, open the Omarchy bar icon, finish the step in its actual browser, then hand the selected tab back. The picker disappears when you open a Space.
 
@@ -8,9 +8,7 @@ Click the counter in the upper right of an OmaSpaces Chrome window or press **Al
 
 Hover over a preview to pin a Space for the session, show it alongside the current Space, or close it after confirmation. A pin sorts the Space first and keeps a visible window on screen when you switch. Stopping the host closes pinned Spaces too. The overview uses the Omarchy bar plugin.
 
-![Earlier picker with four example tasks](preview.png)
-
-The screenshot shows the previous picker. Version 0.5 adds profile settings and selects a persistent profile by default.
+![OmaSpaces picker showing four example tasks](preview.png)
 
 ## First handoff
 
@@ -48,7 +46,22 @@ Switching Spaces parks the previous unpinned Chrome windows and leaves control w
 
 ## Installation
 
-This preview targets Omarchy 4.6 with Lua Hyprland. Build it as the desktop user. Have Google Chrome Stable at `/usr/bin/google-chrome-stable`, Node.js at `/usr/bin/node` (22 or later), npm, Git, Rust 1.89 or later, Cargo, CMake, a C++17 compiler, Qt 6 (Quick Controls, Network, SVG, Test, DBus and Wayland), jq, Python 3, polkit with a desktop authentication agent, libnotify and desktop-file-utils available. Include `~/.local/bin` in the desktop PATH. Internet access is needed for the pinned Cairn source and locked npm and Cargo dependencies.
+This preview targets Omarchy 4.6 with Lua Hyprland and Google Chrome Stable on x86_64.
+
+### Arch packages
+
+[Build the packages locally](packaging/README.md) and install either `omaspaces` or `omaspaces-bin`. Both provide the same application. Pacman installs the system files. Each desktop user can then enable the shortcuts and overview.
+
+```bash
+omaspaces-setup --check --with-bar
+omaspaces-setup --with-bar
+```
+
+The first command checks for conflicts. The second updates your Hyprland configuration and Omarchy bar. Omit `--with-bar` from both commands to skip the bar and overview. Repeat setup after upgrades to refresh your desktop integration. See the [migration notes](packaging/README.md#switching-from-installsh) before switching from a local installation.
+
+### Per-user source install
+
+Build as the desktop user. Have Google Chrome Stable at `/usr/bin/google-chrome-stable`, Node.js at `/usr/bin/node` (22 or later), npm, curl, tar, patch, Rust 1.89 or later, Cargo, CMake, a C++17 compiler, Qt 6 (Quick Controls, Network, SVG, Test, DBus and Wayland), jq, Python 3, polkit with a desktop authentication agent, libnotify and desktop-file-utils available. Include `~/.local/bin` in the desktop PATH. Internet access is needed for the pinned Cairn source and locked npm and Cargo dependencies.
 
 ```bash
 ./install.sh --with-bar
@@ -66,7 +79,9 @@ The [OmaSpaces skill](skills/omaspaces/SKILL.md) is optional. To use it in anoth
 
 Click the gear beside the counter, press **Ctrl + ,** in the picker or run `omaspaces settings`. Create a profile, rename it with **F2** or set the default. **Chrome settings** opens a separate Space on the selected profile. The CLI equivalents are `omaspaces profile NAME`, `omaspaces profile-rename ID NAME`, `omaspaces profile-default ID` and `omaspaces chrome-settings ID`.
 
-Choose **Import from another browser** to create a fresh profile from Google Chrome, Chromium or Brave. Select the source profile, destination name and categories. Confirm in the system polkit dialog. Bookmarks retain their folders. History omits page titles and referrers. If history is busy, close the source browser and retry. The importer skips sensitive links such as sign-in URLs. Reinstall extensions using the saved Chrome Web Store links. Sign in again on each site. Passwords, session cookies and extension data stay in the source browser. Canceling authorization creates no profile.
+Choose **Import from another browser** to create a fresh profile from Google Chrome, Chromium, Microsoft Edge, Brave, Vivaldi, Opera or Helium. Select the source profile, destination name and categories. Confirm in the system polkit dialog. Bookmarks retain their folders. History omits page titles and referrers. If history is busy, close the source browser and retry. The importer skips sensitive links such as sign-in URLs. Reinstall extensions using the saved Chrome Web Store links. Sign in again on each site. Passwords, session cookies and extension data stay in the source browser. Canceling authorization creates no profile.
+
+**Email hint for sign-in** is optional and off by default. It appears when the source profile has a valid account email. You can import just this hint. In OmaSpaces settings, select the imported profile and click **Show sign-in email**. Use **Copy** to paste it yourself. A profile change or focus loss hides the hint. The panel keeps it out of the CLI, agent listings and web forms. Clipboard history may retain a copied address.
 
 **New space** selects the default persistent profile. On first use, create a profile or import one. The picker assigns the first free name in the sequence Space 1, Space 2, and so on. In a terminal, use `omaspaces new` for a temporary Space, `omaspaces new "" work` for the work profile, and `omaspaces rename ID "Report"` to change its desktop label. Scripts keep the original task name and numeric ID. Sign in yourself. OmaSpaces uses private Chrome data directories and does not import cookies from your personal browser. Up to eight Spaces can run concurrently, including on the same profile. Create another Space with the same profile, select the first Space and press **W** to see both. They share sign-ins, sign-outs and site data. Use separate profiles for separate accounts. Each window has its own tabs, handoff and lifetime.
 
@@ -98,4 +113,4 @@ Run `python3 tests/live.py --graphics off` to repeat the integration test withou
 
 ## Credits
 
-[MIT license](LICENSE). The picker builds on the Omarchy app templates. The build applies two patches to [Cairn](https://github.com/tomato991/cairn-browser/tree/207fcc7d9043d3fe917c7d5317a64d6ce7a2d0a7), which supports the Ego browser API. See [Cairn license](LICENSE.cairn) and [notices](NOTICE.cairn). This is an independent project. Chrome is installed separately.
+[MIT license](LICENSE). The picker builds on the Omarchy app templates. Linux browser discovery is adapted from [T3 Code](https://github.com/pingdotgg/t3code/blob/b3afee694827628648dc7e9f069d60f63a960403/apps/desktop/src/preview/BrowserImport/Sources.ts) under the [MIT license](LICENSE.t3code). The build applies two patches to [Cairn](https://github.com/tomato991/cairn-browser/tree/207fcc7d9043d3fe917c7d5317a64d6ce7a2d0a7), which supports the Ego browser API. See [Cairn license](LICENSE.cairn) and [notices](NOTICE.cairn). This is an independent project. Chrome is installed separately.

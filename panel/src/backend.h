@@ -12,9 +12,8 @@
 
 #include "spaces.h"
 
-// Everything the panel knows and does goes through the omaspaces command:
-// `omaspaces list` for what there is, and one command per action. Each runs
-// as its own process, never through a shell and never blocking the window.
+// The CLI owns Space operations. An optional login hint stays local to the
+// picker, out of the CLI, browser, agent API, and desktop notifications.
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(SpaceModel *spaces READ spaces CONSTANT)
@@ -45,6 +44,8 @@ public:
     void setWatching(bool watching);
 
     Q_INVOKABLE void refresh();
+    Q_INVOKABLE bool hasLoginHint(const QString &id) const;
+    Q_INVOKABLE QString loginHint(const QString &id) const;
     Q_INVOKABLE void take(const QString &id, const QString &revision) { begin({"take", id, revision}); }
     Q_INVOKABLE void show(const QString &id, const QString &revision) { begin({"show", id, revision}); }
     Q_INVOKABLE void openWindow(const QString &id, const QString &revision) { begin({"openWindow", id, revision}); }
@@ -83,6 +84,7 @@ private:
     void listed(const Outcome &outcome);
     void settle();
     void setProblem(Problem problem, const QString &detail = {});
+    QString hintPath(const QString &id) const;
 
     QString m_command;
     SpaceModel m_spaces;

@@ -31,7 +31,7 @@ class ImportTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         home = Path(temp.name)
         config = home / "config"
-        env = patch.dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(config))
+        env = patch.dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(config), CHROME_CONFIG_HOME="")
         env.start()
         self.addCleanup(env.stop)
         self.state = home / "state"
@@ -66,17 +66,104 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         return json.loads(out.getvalue())
 
+    def inventory(self):
+        completed = subprocess.run([sys.executable, "-I", str(SCRIPT), str(self.state), "import-sources"],
+                                   check=True, capture_output=True, text=True)
+        self.assertEqual(completed.stderr, "")
+        self.assertNotIn("@", completed.stdout)
+        return json.loads(completed.stdout)
+
     def test_inventory_is_read_only_skips_links_and_redacts_email_names(self):
         self.metadata({"Default": {"name": "person@example.org"}, "../unsafe": {}, "Profile 1": {}})
         (self.source.parent / "Profile 1").symlink_to(self.source)
         (self.source / "History").symlink_to(self.source / "Bookmarks")
-        completed = subprocess.run([sys.executable, "-I", str(SCRIPT), str(self.state), "import-sources"],
-                                   check=True, capture_output=True, text=True)
-        self.assertEqual(json.loads(completed.stdout), [{
+        self.assertEqual(self.inventory(), [{
             "id": "chrome:Default", "name": "Default", "browser": "Google Chrome",
-            "bookmarks": True, "history": False, "extensions": False,
+            "bookmarks": True, "history": False, "extensions": False, "emailHint": False,
         }])
-        self.assertEqual(completed.stderr, "")
+        self.assertFalse(self.profiles.exists())
+
+    def test_linux_sources_merge_catalog_and_directories_without_duplicates(self):
+        config = self.source.parent.parent
+        chrome = self.state.parent / "chrome"
+        chrome.mkdir()
+        self.metadata({"Default": {"name": " Home "}, "Profile 9": {"name": "Missing"}})
+        for folder in ("Profile 2", "Guest Profile", "Profile -1"):
+            (self.source.parent / folder).mkdir()
+            (self.source.parent / folder / "Bookmarks").write_text("{}")
+        self.source.parent.rename(chrome / "google-chrome")
+        (config / "google-chrome/Default").mkdir(parents=True)
+        (config / "google-chrome/Default/Bookmarks").write_text("{}")
+        (chrome / "chromium/Default").mkdir(parents=True)
+        (chrome / "chromium/Local State").write_text("invalid")
+        (chrome / "chromium/Default/History").touch()
+        for browser in ("BraveSoftware/Brave-Browser", "microsoft-edge", "opera", "vivaldi", "net.imput.helium"):
+            (config / browser / "Default").mkdir(parents=True)
+            (config / browser / "Default/Bookmarks").write_text("{}")
+        with patch.dict(os.environ, CHROME_CONFIG_HOME=str(chrome)):
+            self.assertCountEqual([(s["id"], s["name"]) for s in self.inventory()], [
+                ("chrome:Default", "Home"), ("chrome:Profile 2", "Profile 2"),
+                ("chromium:Default", "Default"), ("brave:Default", "Default"),
+                ("edge:Default", "Default"), ("opera:Default", "Default"),
+                ("vivaldi:Default", "Default"), ("helium:Default", "Default"),
+            ])
+
+    def test_relative_config_roots_are_ignored(self):
+        self.source.parent.parent.rename(self.state.parent / ".config")
+        with patch.dict(os.environ, XDG_CONFIG_HOME="rel", CHROME_CONFIG_HOME="rel"):
+            self.assertEqual([s["id"] for s in self.inventory()], ["chrome:Default"])
+
+    def test_email_hint_alone_is_private_and_needs_approval(self):
+        (self.source / "Bookmarks").unlink()
+        email = "test+home@example.org"
+        self.metadata({"Default": {"name": email, "user_name": email, "other": "ignored"}})
+        row, = self.inventory()
+        self.assertEqual(row["name"], "Default")
+        self.assertIs(row["emailHint"], True)
+
+        def decline():
+            raise FAILURE("Authorization declined")
+
+        self.run_import("emailHint", authorize=decline, error="Authorization declined")
+        self.assertFalse(self.profiles.exists())
+        self.run_import("emailHint", label=email, error="Invalid profile name")
+        result = self.run_import("emailHint")
+        self.assertEqual(result["emailHint"], 1)
+        self.assertNotIn("@", json.dumps(result))
+        directory = self.profiles / result["id"]
+        self.assertNotIn("@", (directory / "meta.json").read_text())
+        hint = directory / "email-hint.txt"
+        self.assertTrue(hint.is_file() and not hint.is_symlink())
+        self.assertEqual(hint.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(hint.read_bytes(), email.encode())
+
+    def test_email_hint_is_opt_in_and_only_uses_user_name(self):
+        self.metadata({"Default": {"user_name": "person@example.org"}})
+        result = self.run_import()
+        self.assertEqual(result["emailHint"], 0)
+        self.assertFalse((self.profiles / result["id"] / "email-hint.txt").exists())
+        for invalid in ("", "user", "bad@localhost", "a..b@example.org", "user@.org", "a@a@b.org", "a@b.org\n",
+                        "A B@example.org", "a@b.com?x", "a@-example.org", "a" * 65 + "@example.org", 23, {}):
+            with self.subTest(value=invalid):
+                self.metadata({"Default": {"name": "person@example.org", "email": "person@example.org",
+                                           "user_name": invalid}})
+                self.assertIs(self.inventory()[0]["emailHint"], False)
+                self.run_import("emailHint", label="Other", error="Choose available data")
+
+    def test_email_hint_rechecks_source_identity_after_confirmation(self):
+        self.metadata({"Default": {"user_name": "first@example.org"}})
+
+        def changed():
+            self.metadata({"Default": {"user_name": "second@example.org"}})
+
+        self.run_import("emailHint", authorize=changed, error="Unknown source profile")
+
+        def replaced():
+            self.source.rename(self.state / "old")
+            self.source.mkdir()
+            self.save_bookmarks()
+
+        self.run_import("bookmarks,emailHint", authorize=replaced, error="Unknown source profile")
         self.assertFalse(self.profiles.exists())
 
     def test_rebuilds_public_links_only(self):
@@ -95,7 +182,8 @@ class ImportTests(unittest.TestCase):
         (extension.parent / ("z" * 32)).mkdir()
         (self.source / "unrelated").write_text("discard me")
         result = self.run_import("bookmarks,extensions")
-        self.assertEqual(result, {"id": "pr-ba", "name": "Próba", "bookmarks": 2, "extensions": 1, "history": 0})
+        self.assertEqual(result, {"id": "pr-ba", "name": "Próba", "bookmarks": 2, "extensions": 1,
+                                  "history": 0, "emailHint": 0})
         folder = self.profiles / result["id"]
         self.assertEqual(json.loads((folder / "meta.json").read_text()), {"id": "pr-ba", "name": "Próba"})
         for item in folder.rglob("*"):

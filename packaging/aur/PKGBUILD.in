@@ -63,6 +63,6 @@ package() {
     install -m755 bar.sh "$share/"
     cp -a plugin/{*.qml,*.js,manifest.json,i18n} "$share/plugin/"
     cp -a skills "$share/"
-    install -Dm644 LICENSE LICENSE.cairn NOTICE.cairn "$srcdir/runtime/LICENSE.acorn" -t "$pkgdir/usr/share/licenses/$pkgname"
+    install -Dm644 LICENSE LICENSE.cairn LICENSE.t3code NOTICE.cairn "$srcdir/runtime/LICENSE.acorn" -t "$pkgdir/usr/share/licenses/$pkgname"
     install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname"
 }

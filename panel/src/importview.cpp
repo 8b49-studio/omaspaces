@@ -26,13 +26,13 @@ void ImportView::discover() {
     run({"import-sources"});
 }
 
-void ImportView::start(int index, const QString &name, bool bookmarks, bool history, bool extensions) {
+void ImportView::start(int index, const QString &name, const QVariantMap &selected) {
     if (busy() || index < 0 || index >= m_sources.size() || name.trimmed().isEmpty()) return;
-    const auto source = m_sources[index].toMap();
+    const auto source = m_sources[index].toJsonObject();
+    const auto requested = QJsonObject::fromVariantMap(selected);
     QStringList data;
-    if (bookmarks && source.value("bookmarks").toBool()) data << "bookmarks";
-    if (history && source.value("history").toBool()) data << "history";
-    if (extensions && source.value("extensions").toBool()) data << "extensions";
+    for (const auto *key : {"bookmarks", "history", "extensions", "emailHint"})
+        if (requested.value(key).toBool() && source.value(key).toBool()) data << key;
     if (data.isEmpty()) return;
     m_import = true;
     run({"import-profile", source.value("id").toString(), name.trimmed(), data.join(',')});
