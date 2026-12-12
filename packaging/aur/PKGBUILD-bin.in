@@ -1,0 +1,19 @@
+# Maintainer: Mateusz Ruszkowski
+pkgname=omaspaces-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Google Chrome workspaces for browser agents on Omarchy and Hyprland (prebuilt)'
+arch=('x86_64')
+@URL@
+license=('MIT')
+@DEPENDENCIES@
+provides=("omaspaces=$pkgver")
+conflicts=('omaspaces')
+options=('!strip' '!debug')
+source=("@RELEASE@omaspaces-$pkgver-$CARCH.tar.gz")
+sha256sums=('@SOURCE_SHA@')
+
+package() {
+    cp -a "$srcdir/usr" "$pkgdir/"
+    mv "$pkgdir/usr/share/licenses/omaspaces" "$pkgdir/usr/share/licenses/$pkgname"
+}

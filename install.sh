@@ -17,16 +17,8 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/omaspaces
 for tool in /usr/bin/python3 /usr/bin/pkcheck /usr/bin/pkaction; do
   [[ -x $tool ]] || { echo "Install Python and polkit before installing OmaSpaces." >&2; exit 1; }
 done
-bindings=$(hyprctl -j binds)
-if jq -e 'any(.[]; (.modmask==72 and
-    (((.key|ascii_upcase)=="B" and .description!="OmaSpaces") or
-     ((.key|ascii_upcase)=="R" and .description!="OmaSpaces: return to agent"))) or
-    (.modmask==8 and (.key|ascii_upcase)=="S" and .description!="OmaSpaces: switch"))' <<<"$bindings" >/dev/null; then
-  echo "Super + Alt + B, Super + Alt + R or Alt + S already in use" >&2
-  exit 1
-fi
+./setup.sh --check "$@"
 if $with_bar; then
-  ./bar.sh check
   node --test plugin/tests/*.cjs
 fi
 mkdir -p "$prefix/share" "$prefix/bin"
@@ -71,23 +63,5 @@ else
   mv "$work/runtime" "$runtime" || { if [[ -d $work/old ]]; then mv "$work/old" "$runtime"; fi; exit 1; }
 fi
 mv "$prefix/bin/omaspaces.new" "$prefix/bin/omaspaces"
-cp -p "$config" "$work/original"
-if [[ -f $conf/omaspaces.lua ]]; then cp -p "$conf/omaspaces.lua" "$work/rule"; fi
-install -m 644 hypr-omaspaces.lua "$conf/omaspaces.lua"
-if ! grep -Fq 'hypr/omaspaces.lua' "$config"; then
-  cat >> "$config" <<'LUA'
-
-do local path = os.getenv("HOME") .. "/.config/hypr/omaspaces.lua"; local file = io.open(path, "r"); if file then file:close(); dofile(path) end end
-LUA
-fi
-if ! hyprctl reload || [[ -n $(hyprctl configerrors) ]]; then
-  hyprctl configerrors >&2
-  cp -p "$work/original" "$config"
-  if [[ -f $work/rule ]]; then cp -p "$work/rule" "$conf/omaspaces.lua"; else rm -f "$conf/omaspaces.lua"; fi
-  hyprctl reload
-  exit 1
-fi
 desktop-file-validate "$prefix/share/applications/omaspaces-panel.desktop"
-"$prefix/bin/omaspaces" summary >/dev/null
-if $with_bar; then ./bar.sh install; fi
-echo "OmaSpaces installed. Super + Alt + B opens the panel. Super + Alt + R hands back the active Space."
+./setup.sh "$@"

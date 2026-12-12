@@ -71,15 +71,17 @@ esac
         QVERIFY(QMetaObject::invokeMethod(window, "requestSettings"));
         auto find = [window](const char *name) { return control(window->contentItem(), name); };
         auto click = [window](QQuickItem *item) {
+            QVERIFY(!window->grabWindow().isNull());
             QTest::mouseClick(window, Qt::LeftButton, {}, item->mapToScene(item->boundingRect().center()).toPoint());
         };
         QTRY_VERIFY(find("importButton") && find("importButton")->isVisible());
-        QVERIFY(!window->grabWindow().isNull());
         click(find("importButton"));
         QTRY_COMPARE(importer.sources().size(), 3);
         QCOMPARE(importer.sources().first().toMap().value("label").toString(), "Chrome · Dom · Default");
         QCOMPARE(importer.sources().last().toMap().value("label").toString(), "Chrome · Dom · Profile 2");
         QTRY_VERIFY(find("browserSource") && find("importSubmit"));
+        auto *dialog = window->findChild<QObject *>("browserImport");
+        QTRY_VERIFY(dialog && dialog->property("opened").toBool());
         auto *source = find("browserSource");
         auto *field = find("importProfileName");
         auto *submit = find("importSubmit");
@@ -92,10 +94,10 @@ esac
         QTRY_VERIFY(submit->isEnabled());
         QTRY_VERIFY(submit->mapRectToScene(submit->boundingRect()).bottom() <= window->height());
         if (const auto file = qEnvironmentVariable("OMASPACES_IMPORT_SHOT"); !file.isEmpty()) {
-            QTest::qWait(300);
             QVERIFY(window->grabWindow().save(file));
         }
         click(source);
+        QVERIFY(source->property("popup").value<QObject *>());
         QTRY_VERIFY(source->property("popup").value<QObject *>()->property("visible").toBool());
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Return);
@@ -107,7 +109,6 @@ esac
         field->setProperty("text", QStringLiteral("Demo $(echo 1)"));
         find("wantExtensions")->setProperty("checked", true);
         QTRY_VERIFY(submit->isEnabled());
-        QTest::qWait(250);
         click(submit);
         QTRY_COMPARE(importer.error(), "Authorization declined");
         QCOMPARE(field->property("text").toString(), "Demo $(echo 1)");

@@ -12,7 +12,7 @@ use std::os::unix::{
     net::UnixStream,
     process::CommandExt,
 };
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
@@ -140,6 +140,30 @@ enum StartPage {
     ChromeSettings,
 }
 
+fn default_runtime(exe: &Path, home: &Path) -> PathBuf {
+    // Keep packaged executables paired with their host, even with an older user install.
+    if exe.ends_with("usr/bin/omaspaces") {
+        return exe.ancestors().nth(2).unwrap().join("lib/omaspaces");
+    }
+    home.join(".local/share/omaspaces")
+}
+
+#[test]
+fn runtime_follows_the_installation() {
+    let home = Path::new("/test-home");
+    for prefix in ["/usr", "/staging/usr"] {
+        let root = Path::new(prefix);
+        assert_eq!(
+            default_runtime(&root.join("bin/omaspaces"), home),
+            root.join("lib/omaspaces")
+        );
+    }
+    assert_eq!(
+        default_runtime(&home.join(".local/bin/omaspaces"), home),
+        home.join(".local/share/omaspaces")
+    );
+}
+
 impl App {
     fn load() -> Result<Self> {
         let home = PathBuf::from(env::var_os("HOME").ok_or("Missing HOME")?);
@@ -151,9 +175,10 @@ impl App {
                     .unwrap_or_else(|| home.join(".local/state"))
                     .join("omaspaces")
             });
+        let exe = env::current_exe()?;
         let runtime = env::var_os("OMASPACES_RUNTIME")
             .map(PathBuf::from)
-            .unwrap_or_else(|| home.join(".local/share/omaspaces"));
+            .unwrap_or_else(|| default_runtime(&exe, &home));
         if !root.is_absolute() || !runtime.is_absolute() {
             return Err("Use absolute OmaSpaces paths".into());
         }
@@ -174,11 +199,7 @@ impl App {
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e.into()),
         }
-        Ok(Self {
-            root,
-            runtime,
-            exe: env::current_exe()?,
-        })
+        Ok(Self { root, runtime, exe })
     }
 
     fn chrome(&self) -> Command {

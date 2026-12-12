@@ -1,0 +1,68 @@
+# Maintainer: Mateusz Ruszkowski
+pkgname=omaspaces
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Google Chrome workspaces for browser agents on Omarchy and Hyprland'
+arch=('x86_64')
+@URL@
+license=('MIT')
+depends=('bash' 'glibc' 'libgcc' 'libstdc++' 'google-chrome' 'hicolor-icon-theme' 'hyprland>=0.57' 'jq'
+         'libnotify' 'nodejs>=22' 'polkit' 'python' 'qt6-base' 'qt6-declarative' 'qt6-svg')
+optdepends=('quickshell: Omarchy bar widget and window overview'
+            'python-pillow: window icons under XWayland'
+            'python-xlib: window icons under XWayland')
+makedepends=('cargo' 'cmake' 'npm')
+checkdepends=('desktop-file-utils' 'lua' 'ttf-dejavu')
+_cairn=@CAIRN@
+source=("@RELEASE@omaspaces-$pkgver.tar.gz"
+        "cairn-browser-$_cairn.tar.gz::https://codeload.github.com/tomato991/cairn-browser/tar.gz/$_cairn")
+sha256sums=('@SOURCE_SHA@'
+            '@CAIRN_SHA@')
+
+prepare() {
+    cd "$srcdir/$pkgname-$pkgver"
+    cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
+    patch --batch --fuzz=0 -Np1 -d "$srcdir/cairn-browser-$_cairn" < packaging/aur/native-flags.patch
+    ./build-runtime.sh --prepare "$srcdir/cairn-browser-$_cairn"
+}
+
+build() {
+    cd "$srcdir/$pkgname-$pkgver"
+    cargo build --frozen --release --target-dir target
+    cmake -S panel -B panel/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build panel/build
+    mkdir -p "$srcdir/runtime"
+    ./build-runtime.sh --build "$srcdir/cairn-browser-$_cairn" "$srcdir/runtime"
+}
+
+check() {
+    cd "$srcdir/$pkgname-$pkgver"
+    cargo test --frozen --target-dir target
+    QT_QUICK_BACKEND=software ctest --test-dir panel/build --output-on-failure --no-tests=error
+    desktop-file-validate panel/share/omaspaces-panel.desktop
+    python -I -B tests/test_profile_import.py
+    node --test plugin/tests/*.cjs
+    lua plugin/tests/geometry.test.lua
+    ./build-runtime.sh --check "$srcdir/cairn-browser-$_cairn"
+}
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+    local runtime="$pkgdir/usr/lib/$pkgname"
+    local share="$pkgdir/usr/share/$pkgname"
+    install -Dm755 target/release/omaspaces "$pkgdir/usr/bin/omaspaces"
+    DESTDIR="$pkgdir" cmake --install panel/build
+    install -Dm755 setup.sh "$pkgdir/usr/bin/omaspaces-setup"
+    install -Dm644 org.omaspaces.import-data.policy -t "$pkgdir/usr/share/polkit-1/actions"
+    install -dm755 "$runtime/bin" "$share/plugin"
+    ln -s ../../../bin/omaspaces "$runtime/bin/ego-browser"
+    cp -a "$srcdir/runtime/out" "$runtime/"
+    sed -i '1s|^#!/usr/bin/env node$|#!/usr/bin/node|' "$runtime/out/index.js"
+    install -m644 profile-import.py "$srcdir/runtime/UPSTREAM" "$runtime/"
+    install -m644 hypr-omaspaces.lua "$share/"
+    install -m755 bar.sh "$share/"
+    cp -a plugin/{*.qml,*.js,manifest.json,i18n} "$share/plugin/"
+    cp -a skills "$share/"
+    install -Dm644 LICENSE LICENSE.cairn NOTICE.cairn "$srcdir/runtime/LICENSE.acorn" -t "$pkgdir/usr/share/licenses/$pkgname"
+    install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname"
+}
