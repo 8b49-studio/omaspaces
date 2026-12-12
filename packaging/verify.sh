@@ -17,6 +17,10 @@ for name in omaspaces omaspaces-bin; do
   mkdir "$root"
   bsdtar -xf "$package" -C "$root"
   [[ -d $root/usr && ! -e $root/etc && ! -e $root/home ]]
+  if grep -aFq -- "${CARGO_HOME:-$HOME/.cargo}/registry/" "$root/usr/bin/omaspaces"; then
+    echo "$name embeds a local Cargo registry path." >&2
+    exit 1
+  fi
   for notice in LICENSE LICENSE.cairn LICENSE.t3code NOTICE.cairn LICENSE.acorn; do
     test -s "$root/usr/share/licenses/$name/$notice"
   done

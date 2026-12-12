@@ -28,6 +28,8 @@ prepare() {
 
 build() {
     cd "$srcdir/$pkgname-$pkgver"
+    # Panic locations in dependencies can include the builder's home directory.
+    export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry=/usr/src/cargo/registry"
     cargo build --frozen --release --target-dir target
     cmake -S panel -B panel/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
     cmake --build panel/build
