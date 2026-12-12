@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en" data-theme="jade">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmaSpaces — Chrome workspaces for AI agents on Omarchy · 8b49.cc</title>
+  <meta name="description" content="Give agents their own Chrome windows on Omarchy. Take over a Space, finish a step, and hand control back. An open-source desktop tool by 8b49.cc.">
+  <meta name="theme-color" content="#061216">
+  <meta property="og:title" content="OmaSpaces by 8b49.cc">
+  <meta property="og:description" content="Chrome workspaces for AI agents on Omarchy and Hyprland.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="omaspaces.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="lookout.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6m-3-15-4 18"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="currentColor"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+</svg>
+<a class="skip" href="#demo" data-pl="Przejdź do demonstracji">Skip to demo</a>
+<div class="hero">
+  <canvas width="720" height="340" aria-hidden="true"></canvas>
+  <header class="wrap">
+    <a class="brand" href="#top"><img src="omaspaces.svg" width="36" height="36" alt="">OmaSpaces</a>
+    <a class="maker" href="#project">8b49<span>.cc</span></a>
+    <nav aria-label="Main" data-label-pl="Menu główne">
+      <a href="#demo" data-pl="Demo">Demo</a>
+      <a href="#install" data-pl="Instalacja">Install</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="tools">
+      <label class="theme">
+        <span class="swatch"></span><span aria-hidden="true" class="theme-name">Jade</span><svg><use href="#chevron"/></svg>
+        <span class="sr" data-pl="Wybierz motyw">Choose theme</span>
+        <select id="theme" aria-label="Theme" data-label-pl="Motyw">
+          <option value="jade">Jade</option>
+          <option value="tokyo">Tokyo Night</option>
+          <option value="gruvbox">Gruvbox</option>
+        </select>
+      </label>
+      <button id="language" aria-label="Zmień język na polski"><svg><use href="#globe"/></svg><span>PL</span></button>
+      <a class="source" href="@ARCHIVE@" download><svg><use href="#code"/></svg><span data-pl="Pobierz kod">Source code</span></a>
+    </div>
+  </header>
+  <div class="pitch wrap">
+    <div class="meta"><span class="version">v@VERSION@</span><span data-pl="Otwarty kod">Open source</span><b>·</b> MIT</div>
+    <h1><span data-pl="Daj agentom">Give your agents</span><br><em data-pl="własne okna.">their own Spaces.</em></h1>
+    <p data-pl="Agenci AI pracują w tle, każdy w swoim oknie Chrome na Omarchy. Gdy agent poprosi o pomoc, przejmij kartę, a potem oddaj ją jednym skrótem.">On Omarchy, AI agents browse in their own Chrome windows while you work. When one asks for help, take over the tab and hand it back with a shortcut.</p>
+    <div class="actions">
+      <a class="button primary" href="#install"><svg><use href="#down"/></svg><span data-pl="Pobierz OmaSpaces">Get OmaSpaces</span></a>
+      <a class="button secondary" href="#demo"><svg><use href="#play"/></svg><span data-pl="Wypróbuj demo">Try the demo</span></a>
+    </div>
+    <div class="platform">Omarchy 4.6 <b>/</b> Hyprland <b>/</b> x86_64</div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section id="demo" aria-labelledby="demo-heading">
+    <div class="section-line">
+      <h2 id="demo-heading"><svg><use href="#grid"/></svg><span data-pl="Interaktywne demo">Interactive demo</span></h2>
+      <button id="screens"><span data-pl="Zrzuty z aplikacji">App screenshots</span><svg><use href="#external"/></svg></button>
+    </div>
+    <div class="desk">
+      <div class="bar" aria-hidden="true">
+        <span class="desktops"><i>◈</i><b>1</b> 2 3 4</span>
+        <span>3 Spaces</span>
+        <span class="tray"><svg viewBox="0 0 48 16"><path d="M1 5q7-7 14 0M4 8q4-4 8 0m-6 3q2-2 4 0M8 13h.1M44 6v4M26 4h15v8H26z"/><path stroke-width="4" d="M28 8h9"/></svg>10:34</span>
+      </div>
+      <div class="windows">
+        <button class="space" data-id="code" aria-pressed="false">
+          <span class="window git" aria-hidden="true">
+            <span class="chrome"><i></i> git.local / core</span>
+            <span class="mock">
+              <strong><svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v10M18 17V9q0-4-4-4h-3l3-3m-3 3 3 3"/></svg> Fix window focus <small>#84</small></strong>
+              <span class="files">src/window.rs</span>
+              <span class="del">− &nbsp;window.focus();</span>
+              <span class="add">+ &nbsp;window.park();</span>
+              <span class="add">+ &nbsp;agent.resume();</span>
+            </span>
+          </span>
+          <span class="caption"><span data-pl="Przegląd kodu">Code review</span><span class="status" data-pl="Agent pracuje">Agent working</span></span>
+        </button>
+        <button class="space" data-id="train" aria-pressed="true">
+          <span class="window rail" aria-hidden="true">
+            <span class="chrome"><i></i> railway.local / review</span>
+            <span class="mock">
+              <span class="express"><b>≋</b> HIKARI &nbsp; 508</span>
+              <strong>Kyoto <svg><use href="#arrow"/></svg> Tokyo</strong>
+              <span class="times">10:32 &nbsp; · &nbsp; 2h 40m &nbsp; · &nbsp; 13:12</span>
+              <span class="fuji"><i></i></span>
+            </span>
+          </span>
+          <span class="caption"><span data-pl="Podróż do Tokio">Trip to Tokyo</span><span class="status waiting" data-pl="Czeka na Ciebie">Needs you</span></span>
+        </button>
+        <button class="space" data-id="report" aria-pressed="false">
+          <span class="window stats" aria-hidden="true">
+            <span class="chrome"><i></i> metrics.local / weekly</span>
+            <span class="mock">
+              <span>Weekly visitors</span><strong>12,486 <small>↗ 18.3%</small></strong>
+              <svg viewBox="0 0 280 60" preserveAspectRatio="none">
+                <defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ae98ff" stop-opacity=".5"/><stop offset="1" stop-color="#ae98ff" stop-opacity=".02"/></linearGradient></defs>
+                <path d="M0 16h280M0 34h280M0 52h280" stroke="#48425d" stroke-width=".6" stroke-dasharray="3 4"/>
+                <path fill="url(#area)" stroke="none" d="m0 53 24-12 13 3 28-20 22 17 19-9 12 4 31-23 27 19 17-11 13 4 15-12 19 5 23-14 17 6v50H0z"/>
+                <path stroke="#bfaeff" stroke-width="2.1" d="m0 53 24-12 13 3 28-20 22 17 19-9 12 4 31-23 27 19 17-11 13 4 15-12 19 5 23-14 17 6"/>
+              </svg>
+            </span>
+          </span>
+          <span class="caption"><span data-pl="Raport tygodniowy">Weekly report</span><span class="status done" data-pl="Zachowane">Kept</span></span>
+        </button>
+      </div>
+      <div class="handoff">
+        <div aria-live="polite">
+          <h3 id="task">Review the train booking</h3>
+          <p id="detail">The agent paused for you to check the route. Try taking over this Space.</p>
+        </div>
+        <button class="button primary" id="step"><span>Take over</span><svg><use href="#arrow"/></svg></button>
+      </div>
+    </div>
+    <p class="note" data-pl="To symulacja. W aplikacji otwórz przegląd skrótem Alt + S, a w Chrome oddaj kartę przez Super + Alt + R.">This is a simulation. In the app, press Alt + S for the overview and Super + Alt + R in Chrome to hand back a tab.</p>
+  </section>
+  <section class="info" id="install">
+    <div>
+      <p class="eyebrow">01 / <span data-pl="Instalacja">Install</span></p>
+      <h2 data-pl="Zacznij na Omarchy.">Start on Omarchy.</h2>
+      <p data-pl="Pobierz źródła i otwórz terminal w katalogu pobierania. Uruchom polecenia jako użytkownik pulpitu.">Download the source and open a terminal in your downloads folder. Run these commands as your desktop user.</p>
+      <a class="button primary" download href="@ARCHIVE@"><svg><use href="#down"/></svg><span data-pl="Pobierz źródła">Download source</span> v@VERSION@</a>
+      <div class="meta-links"><a href="SHA256SUMS">SHA-256</a> · <a href="LICENSE.txt" data-pl="Licencja MIT">MIT license</a></div>
+    </div>
+    <div>
+      <div class="terminal">
+        <div><span>~/Downloads</span><button id="copy"><svg><use href="#copy-icon"/></svg><span aria-live="polite" data-pl="Kopiuj">Copy</span></button></div>
+        <pre tabindex="0"><code id="commands">tar -xzf @ARCHIVE@
+cd omaspaces-@VERSION@
+./install.sh --with-bar
+omaspaces --version</code></pre>
+      </div>
+      <p class="note" data-pl="Instalator pobiera zależności, używa sudo do instalacji reguły polkit i przeładowuje konfigurację Hyprlanda. Pomiń --with-bar, aby zrezygnować z widżetu i przeglądu okien.">Setup fetches dependencies, uses sudo for the polkit action and reloads Hyprland. Omit --with-bar to skip the bar widget and window overview.</p>
+      <details class="requirements">
+        <summary data-pl="Wymagania przed instalacją">Build requirements</summary>
+        <p data-pl="Omarchy 4.6 na x86_64, Hyprland z konfiguracją Lua, Google Chrome Stable i dostęp do internetu. Dodaj ~/.local/bin do PATH.">Use Omarchy 4.6 on x86_64, Hyprland with Lua, Google Chrome Stable and an internet connection. Add ~/.local/bin to PATH.</p>
+        <p>Node.js 22+, npm, Rust 1.89+, Cargo, CMake, C++17, curl, tar, patch, jq, Python 3, polkit, libnotify, desktop-file-utils, Qt 6 (Quick Controls, Network, SVG, Test, DBus, Wayland).</p>
+      </details>
+    </div>
+  </section>
+  <section class="info" id="faq">
+    <div><p class="eyebrow">02 / FAQ</p><h2 data-pl="Pytania i odpowiedzi">Common questions</h2></div>
+    <div>
+      <details>
+        <summary data-pl="Jak podłączyć agenta?">How do I connect my agent?</summary>
+        <p data-pl="Skopiuj katalog skills/omaspaces z archiwum do .agents/skills/ w projekcie Codex lub .claude/skills/ w projekcie Claude Code. Wywołaj skill omaspaces. W terminalu możesz też użyć omaspaces run ego-browser.">Copy the archive’s skills/omaspaces folder into .agents/skills/ in your Codex project or .claude/skills/ for Claude Code. Invoke the omaspaces skill. From a terminal, use omaspaces run ego-browser.</p>
+      </details>
+      <details>
+        <summary data-pl="Kiedy przejmuję kartę?">When do I take over?</summary>
+        <p data-pl="Agent sam prosi o pomoc przez handOff(). Dostajesz powiadomienie bez adresu strony. Otwórz panel skrótem Super + Alt + B, wybierz okno i naciśnij Enter. Po zakończeniu użyj Super + Alt + R w Chrome.">The agent explicitly calls handOff() when it needs help. A desktop notification leaves out the page URL. Press Super + Alt + B, select a Space and press Enter. To return control, press Super + Alt + R in Chrome.</p>
+      </details>
+      <details>
+        <summary data-pl="Które okna dzielą logowanie?">Which windows share sign-ins?</summary>
+        <p data-pl="Możesz otworzyć do ośmiu przestrzeni. Okna z tym samym profilem współdzielą sesje i dane witryn. Do osobnych kont wybierz różne profile. W panelu naciśnij W, aby otworzyć okno obok.">You can open up to eight Spaces. Windows with the same profile share sessions and site data. Use different profiles for separate accounts. Press W in the picker to open a Space alongside another.</p>
+      </details>
+      <details>
+        <summary data-pl="Co mogę przenieść z Chrome?">What can I import from Chrome?</summary>
+        <p data-pl="W ustawieniach OmaSpaces możesz po potwierdzeniu systemowym przenieść zakładki, historię i linki do rozszerzeń. Hasła i ciasteczka sesyjne zostają w przeglądarce źródłowej. Zaloguj się ponownie w nowym profilu.">OmaSpaces settings can import bookmarks, history and extension links after system authorization. Passwords and session cookies stay in the original browser. Sign in again in your new profile.</p>
+      </details>
+      <details>
+        <summary data-pl="Czy to fork Ego Lite?">Is this a fork of Ego Lite?</summary>
+        <p data-pl="OmaSpaces to niezależny projekt 8b49.cc na licencji MIT. Używa systemowego Google Chrome Stable, kontrolera w Rust, panelu Qt i zmodyfikowanego hosta Cairn zgodnego z API Ego.">OmaSpaces is an independent MIT-licensed project by 8b49.cc. It uses your installed Google Chrome Stable, a Rust controller, a Qt picker and a patched Cairn host compatible with the Ego browser API.</p>
+        <a href="https://github.com/tomato991/cairn-browser">Cairn ↗</a>
+      </details>
+    </div>
+  </section>
+</main>
+<footer class="wrap" id="project">
+  <a class="brand" href="#top"><img src="omaspaces.svg" width="28" height="28" alt="">OmaSpaces</a>
+  <span data-pl="Otwarty projekt">An open-source project by</span>
+  <strong>8b49<span>.cc</span></strong>
+  <a href="LICENSE.txt">MIT</a>
+  <a download href="@ARCHIVE@" data-pl="Kod źródłowy">Source code</a>
+</footer>
+<dialog id="gallery" aria-labelledby="gallery-title">
+  <div class="section-line">
+    <h2 id="gallery-title" data-pl="Zrzuty z aplikacji">App screenshots</h2>
+    <form method="dialog"><button aria-label="Close" data-label-pl="Zamknij"><svg><use href="#close"/></svg></button></form>
+  </div>
+  <div class="tabs">
+    <button aria-pressed="true" data-pl="Przegląd okien">Overview</button>
+    <button aria-pressed="false" data-pl="Panel">Picker</button>
+  </div>
+  <img loading="lazy" src="overview.png" width="1920" height="1054" alt="OmaSpaces · Alt + S">
+  <img hidden loading="lazy" src="preview.png" width="460" height="496" alt="OmaSpaces · Super + Alt + B">
+</dialog>
+</body>
+</html>
