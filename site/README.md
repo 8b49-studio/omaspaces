@@ -9,7 +9,7 @@ Use Python 3.11 or later. First [build the matching release](../packaging/README
 ```sh
 python3 site/build.py
 # Or specify a release directory containing assets/
-python3 site/build.py dist/OWNER/0.6.0
+python3 site/build.py dist/OWNER/0.8.0
 ```
 
 Open `dist/site/index.html`. The ZIP in `dist/` contains only the web assets, source download and verification files. Unpack it into an empty directory on the host. The scripts do not publish anything. Keep the Git checkout and the package build directories outside the web root.

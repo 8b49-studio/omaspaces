@@ -144,11 +144,11 @@ cd omaspaces-@VERSION@
 ./install.sh --with-bar
 omaspaces --version</code></pre>
       </div>
-      <p class="note" data-pl="Instalator pobiera zależności, używa sudo do instalacji reguły polkit i przeładowuje konfigurację Hyprlanda. Pomiń --with-bar, aby zrezygnować z widżetu i przeglądu okien.">Setup fetches dependencies, uses sudo for the polkit action and reloads Hyprland. Omit --with-bar to skip the bar widget and window overview.</p>
+      <p class="note" data-pl="Instalator pobiera zależności, używa sudo do instalacji reguł polkit i przeładowuje konfigurację Hyprlanda. Pomiń --with-bar, aby zrezygnować z widżetu i przeglądu okien.">Setup fetches dependencies, uses sudo for the polkit actions and reloads Hyprland. Omit --with-bar to skip the bar widget and window overview.</p>
       <details class="requirements">
         <summary data-pl="Wymagania przed instalacją">Build requirements</summary>
         <p data-pl="Omarchy 4.6 na x86_64, Hyprland z konfiguracją Lua, Google Chrome Stable i dostęp do internetu. Dodaj ~/.local/bin do PATH.">Use Omarchy 4.6 on x86_64, Hyprland with Lua, Google Chrome Stable and an internet connection. Add ~/.local/bin to PATH.</p>
-        <p>Node.js 22+, npm, Rust 1.89+, Cargo, CMake, C++17, curl, tar, patch, jq, Python 3, polkit, libnotify, desktop-file-utils, Qt 6 (Quick Controls, Network, SVG, Test, DBus, Wayland).</p>
+        <p>Node.js 22+, npm, Rust 1.89+, Cargo, CMake, C++17, a C compiler (cc), libsecret with headers (pkg-config libsecret-1), curl, tar, patch, jq, Python 3, polkit, libnotify, desktop-file-utils, Qt 6 (Quick Controls, Network, SVG, Test, DBus, Wayland).</p>
       </details>
     </div>
   </section>
@@ -169,7 +169,7 @@ omaspaces --version</code></pre>
       </details>
       <details>
         <summary data-pl="Co mogę przenieść z Chrome?">What can I import from Chrome?</summary>
-        <p data-pl="W ustawieniach OmaSpaces możesz po potwierdzeniu systemowym przenieść zakładki, historię i linki do rozszerzeń. Hasła i ciasteczka sesyjne zostają w przeglądarce źródłowej. Zaloguj się ponownie w nowym profilu.">OmaSpaces settings can import bookmarks, history and extension links after system authorization. Passwords and session cookies stay in the original browser. Sign in again in your new profile.</p>
+        <p data-pl="W ustawieniach OmaSpaces okno Importuj dane przenosi z Chrome i innych przeglądarek opartych na Chromium zakładki, historię, linki do rozszerzeń w Chrome Web Store i opcjonalnie podpowiedź e-mail. Nowy profil możesz też utworzyć z pliku HTML z zakładkami i historii z Google Takeout. Hasła i dane rozszerzeń nigdy nie są przenoszone, a cookies zostają w przeglądarce źródłowej, chyba że zaznaczysz Sesje logowania. Ta opcja wymaga hasła administratora i pozwala każdej przestrzeni w nowym profilu, także agentom, działać na tych stronach w Twoim imieniu, więc jeśli agenci nie mają korzystać z Twoich kont, użyj osobnego profilu.">Import data in OmaSpaces settings copies bookmarks, history, Chrome Web Store links for extensions and an optional email hint from Chrome and other Chromium browsers. It can also create a profile from bookmark HTML and Google Takeout history files. Passwords and extension data are never imported, and cookies stay in the source browser unless you select Sign-in sessions. That option needs your administrator password and lets every Space on the new profile, agents included, act as you on those sites, so use a dedicated profile if agents should not share your accounts.</p>
       </details>
       <details>
         <summary data-pl="Czy to fork Ego Lite?">Is this a fork of Ego Lite?</summary>
