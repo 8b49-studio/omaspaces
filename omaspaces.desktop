@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OmaSpaces
+Comment=Browse with human and agent tabs
+Exec=omaspaces
+Icon=web-browser
+Terminal=false
+Categories=Network;WebBrowser;
+StartupWMClass=omaspaces

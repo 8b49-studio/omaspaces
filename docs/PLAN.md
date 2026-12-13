@@ -1,0 +1,30 @@
+# OmaSpaces project plan
+
+The user should browse normally, see which tab an agent controls, take over for an interaction and return the same document without losing progress. Keep the desktop window native on Wayland. Use a single warm engine for tasks on the same profile. No companion Chrome surface is part of the design.
+
+## Available now
+
+The preview opens a regular browser window with navigation, movable tabs and a profile per process. A script creates a separate task tab and can use it again from another command. The toolbar indicates ownership and lets a person take or return control. The [test record](RESULTS.md) covers synthetic pages and clean restarts only.
+
+| Operation | Preview contract |
+| --- | --- |
+| skill, nodejs | Choose the executable on the current host. The local compatibility form `omaspaces run ego-browser nodejs` dispatches internally. |
+| profiles() | Reports only the configured profile. No discovery, import or account verification. |
+| createTaskSpace(name, {profileId}), useTaskSpace(id) | One page named p1, valid during this browser process. |
+| goto, snapshot, click | URL, body text and CSS selector respectively. A returned click confirms dispatch. Verify the effect on the page. |
+| handOff(), waitForControl({timeout, interval}) | A human uses the toolbar to return control. Timeout rejects. A separate task can run while waiting. |
+| finish({keep}) | An empty array closes the task. Keeping p1 leaves the tab and handle open. |
+
+On Omarchy select `omaspaces`. On a Mac with Ego Lite select `ego-browser`. Read the chosen executable's skill first, then pipe the shared script subset to its nodejs command. Keep selection in the project or session environment. Never change the global Ego command. Profiles, page handles, OS dialogs and localhost belong to the selected host. The two clients have different snapshot and element APIs. Cross-host script parity needs the contract suite below.
+
+## Backlog and acceptance
+
+The numbers below are proposed targets. Run release builds on the same host, with a fixed local origin and identical pages. Record versions, power mode, display scale, failures and raw samples. Alternate candidates across at least 30 runs per configuration. Report median and p95 separately for successful and failed tasks.
+
+1. **M1. Choose the release engine.** Port the same two-tab fixture to Rust CEF Views with a persistent request context and stable application ID. Require native Wayland, a trusted background click, no foreground change during the task, correct scale at 100% and 150%, clipboard, IME and accurate input after resize. Verify 30/30 clean restarts for both cookie and localStorage and no cross-profile leakage. A real user must confirm sign-in on representative supported sites before adoption. Stop if a provider rejects the embedded browser. Resolve the Arch package build without relying on the probe workaround. If CEF misses a gate, retain Qt and record which gate failed.
+2. **M2. Match the agent workload.** Add accessibility snapshots with stable references, field entry, document generations, multiple labels and task listing. Drop stale results after navigation. Replay the archived local form with the same GET count, text entry, trusted click and unique receipt. Target median under 1200 ms from fresh process launch to receipt and under 200 ms for the next CLI task. Split launch, first request, render readiness and client overhead before optimizing. Test a warm Rust client against a new Node process. Do not retry clicks automatically.
+3. **M3. Make ownership and recovery predictable.** Exercise 100 alternating handoffs across two tasks, including user takeover during navigation, cancellation, timeout, tab close and a new client after handback. Require zero actions from an agent under human control and no unrelated task stalled. Measure toolbar activation to usable document and return click to successful fresh snapshot, p95 under 250 ms on loopback. Persist task metadata separately from cookies, restore durable tabs lazily and exclude disposable tasks. After restart or renderer loss require explicit reattachment and reject old handles. Verify 30 cycles with no duplicate actions.
+4. **M4. Keep switching fast.** Measure 1, 8 and 32 open tabs with one active task, then four concurrent tasks. Sample the full browser process tree's proportional memory, CPU time, process count and GPU memory after 60 seconds idle and during a fixed workload. Capture switch-to-first-frame p95 under 100 ms for warm tabs. After closing 31 tabs, target memory within 20% of the single-tab baseline after one minute. Compare stacked views with suspending idle tabs. Preserve the active task's viewport and avoid waking all tabs.
+5. **M5. Ship a usable desktop package.** Add single-instance URL forwarding, downloads, popup handling, restore UX and keyboard navigation. Test a clean Arch install, upgrade, rollback and removal without touching profiles or default browser settings. Validate third-party notices and reproducible packages. Run the same script contract on each supported host with an explicitly chosen profile. Keep the release decision separate from this preview.
+
+Out of scope for this iteration are changes to existing system protections, profile imports and any claim of full Ego or Chrome compatibility.
