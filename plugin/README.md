@@ -14,13 +14,17 @@ The widget runs `omaspaces summary` when it starts and again each time `omaspace
 
 ## Window overview
 
-Two controls appear in the upper right of an OmaSpaces Chrome window while the desktop is unlocked. The gear opens **OmaSpaces settings** (`omaspaces settings`). Click the counter or press **Alt + S** to see all Spaces over the browser, including its tab strip.
+On each unlocked monitor the overlay follows one visible OmaSpaces window, preferring the focused one. The gear in the upper right opens **OmaSpaces settings** (`omaspaces settings`). Click the counter or press **Alt + S** to see all Spaces over the browser.
+
+**Hand to agent** keeps Chrome visible. **Take control** pauses the agent or accepts its request for help. Handing back always requires a user action. The button shortens to **Hand back** or **Take over** in a narrow window. Kept Spaces have no transfer button.
+
+The moving tint shows that the agent holds the Space, including time between commands. Reduced motion keeps the tint still. The overlay intercepts clicks only on the control area. Chrome still receives input elsewhere, so take control before interacting with the page. A crowded tab strip can extend beneath the buttons. The overlay hides in fullscreen and while the desktop is locked.
 
 Each tile shows the Space name, profile, and status. Select a Space with the mouse or use the arrow keys and **Enter**. Press **W** or click the overlapping windows on a tile to open the Space alongside the current one. **R** returns the selected manual Space to its agent. The **+** tile opens the profile chooser. **Super + Alt + B** opens the list with rename controls.
 
 Hyprland centers the picker over the active OmaSpaces browser on the same monitor and workspace, keeping the panel inside the usable screen area. With no matching browser, a new picker opens in the center of the monitor.
 
-With a manual or kept Space, the widget reads `omaspaces overview`. It matches each Wayland window by Hyprland address, Chrome class and PID, so Spaces sharing a profile get independent previews. Older hosts that omit addresses require a unique PID per Space. No monitor capture or page title lookup is involved. The overview requests one frame per tile when it opens and discards the views when it closes. Use `"previews": false` for text-only tiles or `"chromeOverview": false` for the picker alone. The compositor must support window capture. The names remain available when it does not.
+With any open Space, the widget reads `omaspaces overview`. It matches each Wayland window by Hyprland address, Chrome class and PID, so Spaces sharing a profile get independent previews. Older hosts that omit addresses require a unique PID per Space and lack the transfer button. No monitor capture or page title lookup is involved. The overview requests one frame per tile when it opens and discards the views when it closes. Use `"previews": false` for text-only tiles or `"chromeOverview": false` for the picker alone. The compositor must support window capture. The names remain available when it does not.
 
 ## Install
 

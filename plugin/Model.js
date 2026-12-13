@@ -24,10 +24,17 @@ function total(counts) {
   return counts ? counts.waiting + counts.agent + counts.human + counts.kept : 0
 }
 
-// Two 32px buttons, 4px apart, with 4px for the waiting count to overhang.
+function controlAction(entry) {
+    if (!entry || !entry.addresses?.length) return ""
+    if (entry.state === "human") return "return-visible"
+    if (entry.state === "agent" || entry.state === "waiting") return "take-visible"
+    return ""
+}
+
+// Keep the gear and counter in place while the control button changes.
 // The layer uses local output coordinates. Hyprland clients are desktop-relative.
 function switchBounds(host) {
-  const width = 72
+  const width = 72 + (controlAction(host?.entry) ? (host.width >= 580 ? 154 : 94) : 0)
   return { x: host ? host.x + host.width - width - 6 : 0, y: host ? host.y + 2 : 0, width, height: 36 }
 }
 
@@ -77,5 +84,6 @@ function belongs(win, entry) {
 function shown(win, entry, monitor, workspace) {
     return belongs(win, entry) && !win.hidden && !win.fullscreen && workspace > 0
         && win.workspace && win.workspace.id === workspace && win.monitor === monitor
-        && (entry.state === "human" || entry.state === "kept") && win.size[0] >= 340 && win.size[1] >= 240
+        && (entry.state === "human" || entry.state === "kept" || !!controlAction(entry))
+        && win.size[0] >= 340 && win.size[1] >= 240
 }

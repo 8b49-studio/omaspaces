@@ -78,7 +78,7 @@ BarWidget {
   Loader {
     id: overview
     active: !!root.bar && !root.bar.sessionLocked && root.setting("chromeOverview", true)
-            && !!root.counts && (root.counts.human + root.counts.kept > 0)
+            && !!root.counts && !root.idle
             && Quickshell.env("QT_QPA_PLATFORM") !== "offscreen"
     source: Qt.resolvedUrl("Overview.qml")
     property var output: root.QsWindow.window ? root.QsWindow.window.screen : null

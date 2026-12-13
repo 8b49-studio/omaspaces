@@ -45,5 +45,9 @@
   "overview.openWindow": "Otwórz w osobnym oknie",
   "overview.confirm": "Zamknąć przestrzeń?",
   "overview.return": "Oddaj agentowi",
+  "overview.give": "Oddaj agentowi",
+  "overview.giveHint": "Oddaj sterowanie i obserwuj pracę agenta",
+  "overview.take": "Przejmij",
+  "overview.takeShort": "Przejmij",
   "overview.limit": "Limit 8 przestrzeni"
 }

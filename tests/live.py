@@ -171,6 +171,7 @@ console.log(JSON.stringify(targets))
     print("PASS concurrent Spaces share a profile and storage, four distinct tabs, unchanged foreground")
 
     command("take", a)
+    wait_for(lambda: "race-1" in hypr("activewindow").get("title", ""))
     first = hypr("activewindow")
     assert "race-1" in first["title"]
     assert_visible(first)
@@ -180,6 +181,7 @@ console.log(JSON.stringify(targets))
     assert all(t["pid"] == first["pid"] and t["tabs"] == 2 for t in tiles.values())
     assert tiles[a]["addresses"] == [first["address"]]
     command("openWindow", b, tiles[b]["revision"])
+    wait_for(lambda: "race-2" in hypr("activewindow").get("title", ""))
     second = hypr("activewindow")
     assert "race-2" in second["title"]
     assert first["address"] != second["address"] and second["pid"] == first["pid"]
@@ -188,6 +190,15 @@ console.log(JSON.stringify(targets))
     command("pin", a)
     tiles = overview()
     assert tiles[a]["pinned"] and not tiles[b]["pinned"]
+    command("return-visible", b, tiles[b]["revision"])
+    assert_visible(first, second)
+    assert_focus(second["address"])
+    assert overview()[a]["state"] == "human" and overview()[b]["state"] == "agent"
+    command("take-visible", b, overview()[b]["revision"])
+    assert_visible(first, second)
+    command("return-visible", b, tiles[b]["revision"], check=False)
+    assert overview()[b]["state"] == "human"
+    print("PASS visible handback leaves a same-process peer alone and rejects an old click")
     command("show", a)
     assert_visible(first)
     command("show", b)
@@ -341,6 +352,10 @@ if(await tmp.page("p1").evaluate(()=>localStorage.getItem("marker")))throw Error
         assert not any(a.startswith((b"--no-sandbox", b"--remote-debugging-port", b"--proxy-server")) for a in argv)
         assert any(a.startswith(b"--user-data-dir=" + bytes(root)) for a in argv)
     a, b = first["alpha"]["id"], first["beta"]["id"]
+    hidden = overview()
+    assert len(hidden) == 3
+    command("take-visible", a, hidden[a]["revision"], check=False)
+    assert overview()[a]["state"] == "agent"
     with concurrent.futures.ThreadPoolExecutor() as pool:
         future = pool.submit(js, """
 const t=await taskSpace("alpha")
@@ -365,6 +380,7 @@ console.log("resumed")
         print("PASS isolation, 3 Chrome processes, trusted clicks, second tab, PNGs, notification, unchanged foreground address")
         js(f"await takeOverTaskSpace({a})", check=False)
         command("take", a, first["alpha"]["revision"], check=False)
+        command("return-visible", a, overview()[a]["revision"], check=False)
         command("take", a)
         active = hypr("activewindow")
         assert active["class"] == CLASS and "Second tab" in active["title"]
@@ -374,8 +390,18 @@ console.log("resumed")
         js(f"await (await taskSpace({a})).page('p2').click('button')", check=False)
         js(f"await (await taskSpace({b})).page('p1').click('button')")
         assert_focus(active["address"])
-        command("return", a)
+        command("return-visible", a, check=False)
+        command("return-visible", a, overview()[a]["revision"])
         assert "resumed" in future.result(timeout=22)
+    assert_focus(active["address"])
+    assert_visible(active)
+    assert overview()[a]["state"] == "agent"
+    js(f'const t=await takeOverTaskSpace({a});await t.page("p2").click("button")')
+    command("take-visible", a, overview()[a]["revision"])
+    js(f"await takeOverTaskSpace({a})", check=False)
+    assert overview()[a]["state"] == "human"
+    command("return-active")
+    print("PASS explicit visible handback resumes work, taking control again blocks the agent")
     assert_focus(focused)
     command("return-active", check=False)
     command("take", a)
@@ -386,6 +412,7 @@ console.log("resumed")
     assert second_window["pid"] != first_window["pid"]
     switched = spaces()
     assert switched["alpha"]["state"] == "human" and not switched["alpha"]["visible"]
+    command("return-visible", a, switched["alpha"]["revision"], check=False)
     assert switched["beta"]["state"] == "human" and switched["beta"]["visible"]
     assert json.loads(command("summary")) == dict(empty, human=2, agent=1)
     js(f"await takeOverTaskSpace({a})", check=False)
@@ -434,6 +461,7 @@ console.log("resumed")
     assert json.loads(command("summary")) == dict(empty, agent=1, kept=1)
     command("show", a)
     command("return-active", check=False)
+    command("return-visible", a, overview()[a]["revision"], check=False)
     js(f"const t=await claimTaskSpace({a});if((await t.tabs()).length!==1)throw Error('claim')")
     assert not spaces()["alpha"]["visible"]
     command("close", a)

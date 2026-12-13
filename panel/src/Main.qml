@@ -292,6 +292,7 @@ ApplicationWindow {
                     iconOnly: true
                     implicitWidth: implicitHeight
                     Accessible.name: qsTr("Settings")
+                    hoverEnabled: true
                     ToolTip.visible: hovered
                     ToolTip.delay: 450
                     ToolTip.text: qsTr("Settings") + "   Ctrl+,"
@@ -570,6 +571,10 @@ ApplicationWindow {
                     objectName: "returnButton"
                     visible: win.current?.canReturn ?? false
                     text: qsTr("Hand back")
+                    hoverEnabled: true
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 450
+                    ToolTip.text: qsTr("Hand back and hide the window")
                     keys: "R"
                     onClicked: backend.giveBack(win.current.spaceId, win.current.spaceRevision)
                 }
@@ -929,7 +934,7 @@ ApplicationWindow {
                     { keys: "↑ ↓", action: qsTr("Choose a space") },
                     { keys: "Enter / ␣", action: qsTr("Take it over, or show it") },
                     { keys: "W", action: qsTr("Open alongside") },
-                    { keys: "R", action: qsTr("Hand it back to the agent") },
+                    { keys: "R", action: qsTr("Hand back and hide the window") },
                     { keys: "Del", action: qsTr("Close it") },
                     { keys: "N", action: qsTr("Open a new space") },
                     { keys: "F2", action: qsTr("Rename space") },

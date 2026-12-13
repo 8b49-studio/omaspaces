@@ -31,12 +31,14 @@ JS
 
 A notification and a count on the optional bar widget tell you a Space is waiting. The agent has to request help with `handOff()`. There is no login detection. The desktop notification and widget leave out task names, page titles and URLs.
 
+To keep watching, select the tab you want the agent to use and click **Hand to agent** beside the gear in the tab strip (**Hand back** in narrow windows). A soft highlight moves across the tabs while the agent has control, even between commands. Click **Take control** to pause the agent before typing or clicking in Chrome. It takes an explicit handback to resume.
+
 | Key | Action |
 | --- | --- |
 | Super + Alt + B | Open or focus the picker |
 | ↑ / ↓ then Enter or Space | Take control or show a Space you already hold |
-| Super + Alt + R in Chrome | Hand the active Space back to its agent |
-| R in the picker | Hand the selected Space back, including a hidden one |
+| Super + Alt + R in Chrome | Hand back the active Space and hide its windows |
+| R in the picker | Hand back the selected Space and keep it in the background |
 | W in the picker or overview | Open the selected Space alongside the current one |
 | Ctrl + , in the picker | Manage profiles, import data and open Chrome settings |
 | N or the + tile | Choose a profile and open a Space |

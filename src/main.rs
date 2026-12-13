@@ -88,10 +88,10 @@ impl Entry {
 
 type Labels = BTreeMap<String, String>;
 
-fn display_key(pid: u32, id: Option<&str>) -> String {
+fn display_key(action: &str, pid: u32, id: Option<&str>) -> String {
     match id {
-        Some(id) => format!("{pid}:{id}"),
-        None => pid.to_string(),
+        Some(id) => format!("{action}:{pid}:{id}"),
+        None => format!("{action}:{pid}"),
     }
 }
 
@@ -377,10 +377,7 @@ impl App {
 
     fn overview(&self) -> Result<Value> {
         let entries = self.labeled_entries()?;
-        if !entries
-            .iter()
-            .any(|e| matches!(e.state(), State::Human | State::Kept))
-        {
+        if entries.is_empty() {
             return Ok(json!([]));
         }
         let socket = self.connect()?.ok_or("Host disconnected")?;
@@ -428,18 +425,21 @@ impl App {
         Ok(())
     }
 
-    // The host calls this controller again while the original request is
-    // outstanding. It alone decides ownership. Only adjust which peers to park.
+    // The host calls back into this controller during a transfer.
+    // Display preferences apply only to the Space holding the current lock.
+    fn requested(&self, action: &str, target: &window::Target) -> Result<bool> {
+        let file = self.root.join("display.lock");
+        Ok(File::open(&file)
+            .is_ok_and(|lock| matches!(lock.try_lock(), Err(fs::TryLockError::WouldBlock)))
+            && fs::read_to_string(&file)? == display_key(action, target.pid, target.id()))
+    }
+
     fn peers_to_park<'a>(
         &self,
         target: &window::Target,
         mut peers: Vec<window::Target<'a>>,
     ) -> Result<Vec<window::Target<'a>>> {
-        let file = self.root.join("display.lock");
-        if let Ok(lock) = File::open(&file)
-            && matches!(lock.try_lock(), Err(fs::TryLockError::WouldBlock))
-            && fs::read_to_string(&file)? == display_key(target.pid, target.id())
-        {
+        if self.requested("openWindow", target)? {
             return Ok(vec![]);
         }
         let pins = self.read_map::<u32>("pins")?;
@@ -503,14 +503,22 @@ impl App {
         if matches!(action, "pin" | "unpin") {
             return Ok(());
         }
-        let action = if action == "openWindow" {
+        let action = if matches!(action, "openWindow" | "take-visible" | "return-visible") {
             let pid = entry.pid.ok_or("No Chrome instance")?;
             let id = entry.addresses.as_ref().map(|_| entry.id.as_str());
-            write!(lock, "{}", display_key(pid, id))?;
-            match entry.state() {
-                State::Agent | State::Waiting => "take",
-                _ => "show",
+            let host_action = match (action, entry.state()) {
+                ("openWindow", State::Agent | State::Waiting) => "take",
+                ("openWindow", _) => "show",
+                ("return-visible", State::Human) if id.is_some() => "return",
+                ("take-visible", State::Agent | State::Waiting) if id.is_some() => "take",
+                _ => return Err("Control of this window has changed".into()),
+            };
+            // A take pauses the agent before the host calls back to show Chrome.
+            if action == "take-visible" && !window::clients()?.iter().any(|w| entry.visible_in(w)) {
+                return Err("Space is no longer on the desktop".into());
             }
+            write!(lock, "{}", display_key(action, pid, id))?;
+            host_action
         } else {
             action
         };
@@ -660,6 +668,9 @@ fn run() -> Result<()> {
             StartPage::Blank,
         )?,
         "rename" if args.len() == 3 => app.rename(&args[1], &args[2])?,
+        "take-visible" | "return-visible" if args.len() == 3 => {
+            app.act(cmd, &args[1], Some(&args[2]))?
+        }
         "take" | "show" | "return" | "close" | "openWindow" | "pin" | "unpin"
             if (2..=3).contains(&args.len()) =>
         {
@@ -667,6 +678,11 @@ fn run() -> Result<()> {
         }
         "window" if args.len() >= 3 => {
             let (target, peers) = window::targets(&args[2..])?;
+            if (args[1] == "park" && app.requested("return-visible", &target)?)
+                || (args[1] == "show" && app.requested("take-visible", &target)?)
+            {
+                return target.check_visible();
+            }
             let peers = if args[1] == "show" {
                 app.peers_to_park(&target, peers)?
             } else {
@@ -724,7 +740,7 @@ fn run() -> Result<()> {
         }
         _ => {
             println!(
-                "OmaSpaces · Google Chrome / Hyprland\nomaspaces [panel [--new|--settings]|settings|list|overview|summary|new [NAME [PROFILE_ID]]]\nomaspaces profile NAME|profile-default ID|profile-rename ID NAME|chrome-settings ID\nomaspaces import-sources|import-profile [ARGS...]\nomaspaces import-files NAME BOOKMARKS_HTML HISTORY_JSON (pass \"\" to skip a file)\nomaspaces rename ID NAME\nomaspaces take|show|return|close|openWindow|pin|unpin ID\nomaspaces return-active|skill|nodejs|status|stop\nomaspaces graphics [auto|off]\nomaspaces run COMMAND [ARGS...]"
+                "OmaSpaces · Google Chrome / Hyprland\nomaspaces [panel [--new|--settings]|settings|list|overview|summary|new [NAME [PROFILE_ID]]]\nomaspaces profile NAME|profile-default ID|profile-rename ID NAME|chrome-settings ID\nomaspaces import-sources|import-profile [ARGS...]\nomaspaces import-files NAME BOOKMARKS_HTML HISTORY_JSON (pass \"\" to skip a file)\nomaspaces rename ID NAME\nomaspaces take|show|return|close|openWindow|pin|unpin ID\nomaspaces take-visible|return-visible ID REVISION\nomaspaces return-active|skill|nodejs|status|stop\nomaspaces graphics [auto|off]\nomaspaces run COMMAND [ARGS...]"
             );
             if !matches!(cmd, "--help" | "help" | "-h") {
                 return Err("Unknown command or invalid arguments".into());
@@ -832,7 +848,7 @@ fn pin_and_open_window_are_specific_to_one_space() -> Result<()> {
     app.write_map("pins", &json!({"2":42}))?;
     let args = ["42:1:0xaa".into(), "42:2:0xbb".into(), "42:3:0xcc".into()];
     let mut lock = app.display_lock()?;
-    write!(lock, "{}", display_key(42, Some("3")))?;
+    write!(lock, "{}", display_key("openWindow", 42, Some("3")))?;
     let (a, peers) = window::targets(&args)?;
     let park = app.peers_to_park(&a, peers)?;
     assert_eq!(park.len(), 1);
@@ -840,7 +856,15 @@ fn pin_and_open_window_are_specific_to_one_space() -> Result<()> {
     let args = [args[2].clone(), args[0].clone()];
     let (c, peers) = window::targets(&args)?;
     assert!(app.peers_to_park(&c, peers)?.is_empty());
+    assert!(!app.requested("return-visible", &c)?);
     drop(lock);
+    let mut lock = app.display_lock()?;
+    write!(lock, "{}", display_key("return-visible", 42, Some("3")))?;
+    assert!(app.requested("return-visible", &c)?);
+    assert!(!app.requested("return-visible", &a)?);
+    assert!(!app.requested("openWindow", &c)?);
+    drop(lock);
+    assert!(!app.requested("return-visible", &c)?);
     let args = ["21".into(), "42".into()];
     let (legacy, peers) = window::targets(&args)?;
     assert!(app.peers_to_park(&legacy, peers)?.is_empty());

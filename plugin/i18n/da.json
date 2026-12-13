@@ -37,5 +37,9 @@
   "overview.openWindow": "Åbn i et andet vindue",
   "overview.confirm": "Luk rummet?",
   "overview.return": "Giv tilbage til agenten",
+  "overview.give": "Giv til agenten",
+  "overview.giveHint": "Giv styringen tilbage, og følg med",
+  "overview.take": "Tag styringen",
+  "overview.takeShort": "Overtag",
   "overview.limit": "Højst 8 rum"
 }

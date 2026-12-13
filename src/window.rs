@@ -67,6 +67,17 @@ impl<'a> Target<'a> {
             .as_ref()
             .map(|(_, addresses)| addresses.as_slice())
     }
+
+    pub fn check_visible(&self) -> Result<()> {
+        let addresses = self.addresses().ok_or("Missing Space window addresses")?;
+        if clients()?
+            .iter()
+            .any(|w| w.visible(self.pid, Some(addresses)))
+        {
+            return Ok(());
+        }
+        Err("Space is no longer on the desktop".into())
+    }
 }
 
 pub fn targets(args: &[String]) -> Result<(Target<'_>, Vec<Target<'_>>)> {

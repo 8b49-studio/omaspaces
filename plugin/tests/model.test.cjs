@@ -7,7 +7,7 @@ const test = require("node:test")
 const root = path.join(__dirname, "..")
 const read = file => fs.readFileSync(path.join(root, file), "utf8")
 const model = vm.runInNewContext(read("Model.js").replace(".pragma library", "") +
-    "\n({ parseSummary, total, KINDS, roster, belongs, shown, switchBounds, obscuresSwitch })")
+    "\n({ parseSummary, total, KINDS, roster, belongs, shown, controlAction, switchBounds, obscuresSwitch })")
 const plain = value => JSON.parse(JSON.stringify(value))
 
 test("a summary parses to its four counts and drops everything else", () => {
@@ -93,11 +93,38 @@ test("invalid addresses, duplicate claims and ambiguous legacy PIDs fail closed"
     assert.deepEqual(plain(model.roster(JSON.stringify(mixed))), mixed)
 })
 
-test("only a visible user window on this monitor can anchor the switcher", () => {
+test("legacy windows retain the picker without offering a transfer", () => {
     for (const state of model.KINDS)
         assert.equal(model.shown(win, { ...space, state }, 0, 2), ["human", "kept"].includes(state))
-    for (const delta of [{ hidden: true }, { fullscreen: 2 }, { workspace: {id: 3} }, { monitor: 1 }, { size:[300,500] }])
-        assert.equal(model.shown({ ...win, ...delta }, space, 0, 2), false)
+    for (const entry of [null, space, { ...space, addresses: [] }])
+        assert.equal(model.controlAction(entry), "")
+})
+
+test("a visible agent or waiting Space offers only takeover, a manual Space only handback", () => {
+    const client = { ...win, address: "0x101" }
+    for (const [state, action] of Object.entries({
+        agent: "take-visible", waiting: "take-visible", human: "return-visible", kept: ""
+    })) {
+        const entry = { ...space, state, addresses: [client.address] }
+        assert.equal(model.controlAction(entry), action)
+        assert.equal(model.shown(client, entry, 0, 2), true)
+        for (const delta of [{ hidden: true }, { fullscreen: 2 }, { workspace: {id: 3} }, { monitor: 1 },
+            { address: "0x102" }, { size:[300,500] }])
+            assert.equal(model.shown({ ...client, ...delta }, entry, 0, 2), false)
+    }
+})
+
+test("control changes keep the same hit area and leave the tab strip usable to its left", () => {
+    for (const [width, buttons] of [[480, 166], [900, 226]]) {
+        for (const state of ["human", "agent", "waiting"]) {
+            const entry = { ...space, addresses: ["0x100"], state }
+            const rect = model.switchBounds({ x: 100, y: 10, width, entry })
+            assert.deepEqual(plain(rect), { x: 100 + width - buttons - 6, y: 12, width: buttons, height: 36 })
+            const covers = x => model.obscuresSwitch({ at: [x, 20], size: [10, 10] }, rect, {x: 0, y: 0})
+            assert.equal(covers(rect.x), true)
+            assert.equal(covers(rect.x - 10), false)
+        }
+    }
 })
 
 test("the gear sits left of the counter, and a popup over either button hides the layer", () => {

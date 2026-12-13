@@ -37,5 +37,9 @@
   "overview.openWindow": "Open in a separate window",
   "overview.confirm": "Close this Space?",
   "overview.return": "Hand back to agent",
+  "overview.give": "Hand to agent",
+  "overview.giveHint": "Hand back and keep watching",
+  "overview.take": "Take control",
+  "overview.takeShort": "Take over",
   "overview.limit": "Limit of 8 Spaces"
 }
