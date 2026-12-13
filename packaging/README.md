@@ -34,6 +34,16 @@ Run both setup commands as your desktop user. To remove the managed widget befor
 3. Check `pacman -Qo /usr/share/polkit-1/actions/org.omaspaces.import-data.policy` if the action file exists. A manual installation may have placed an unowned copy there. Compare it with the trusted source file using `cmp`. Only for an identical unowned copy, add `--overwrite usr/share/polkit-1/actions/org.omaspaces.import-data.policy` to this installation's `pacman -U` command. Investigate any different file or other owner before proceeding.
 4. Install one package, verify the executable paths and rerun setup.
 
+## Updating from the development tree
+
+The source comes from `apps/omaspaces` in the homelab repository. Its `export-source.sh` lists the files that belong to this tree and writes the English README as `README.md`.
+
+1. Export the new version. Note the homelab commit that carries the version this tree holds now.
+2. Replace each exported file that this tree did not adapt. Keep the release-specific `build-runtime.sh`, `cairn.lock`, `setup.sh`, `preview.png` and `.gitignore`.
+3. Merge the adapted files three-way with `git merge-file THIS BASE NEW`, where THIS is the file in this tree, BASE the previous version from the noted homelab commit and NEW the export: `install.sh` delegates the desktop setup to `setup.sh`, `panel/CMakeLists.txt` uses the license directory `omaspaces`, and `src/main.rs` adds `default_runtime`. Merge `README.md` the same way to keep the package sections, and `panel/tests/import_tests.cpp` to keep its waits.
+4. Set the version in `plugin/manifest.json`. Run `cargo test --locked`, the two `cc` lines and `tests/test_profile_import.py` from `install.sh`, and `ctest` on a configured `panel/build`.
+5. Commit, run `packaging/release.sh` and `packaging/test-pacman.sh`, then `site/build.py` and `site/check.cjs`.
+
 ## Preparing public releases
 
 1. Use the confirmed GitHub owner in `./packaging/release.sh --repo OWNER/omaspaces`. This generates files locally under `dist/OWNER/0.8.0`. It never pushes or uploads. Recheck `COMMIT` and rerun the pacman test against that directory.
