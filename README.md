@@ -1,5 +1,7 @@
 # <img src="panel/share/omaspaces-panel.svg" alt="" width="44" height="44"> OmaSpaces
 
+[8B49 Studio](https://8b49.cc) · [OmaSpaces website](https://omaspaces.8b49.cc) · [Source and issues](https://github.com/8b49-studio/omaspaces) · [Build the site](site/README.md)
+
 Let an agent work in Chrome while you work on your desktop. When it needs help, open the Omarchy bar icon, finish the step in its actual browser, then hand the selected tab back. The picker disappears when you open a Space.
 
 ![Eight Chrome Spaces with sample pages on Omarchy](overview.png)
