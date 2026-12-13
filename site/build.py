@@ -43,6 +43,7 @@ with tarfile.open(fileobj=io.BytesIO(source), mode="r:gz") as package:
         files[name] = package.extractfile(f"omaspaces-{version}/{path}").read()
 
 output = repo / "dist/site"
+output.mkdir(parents=True, exist_ok=True)
 unexpected = [path for path in output.rglob("*")
               if path.is_symlink() or (path.is_file() and path.relative_to(output).as_posix() not in files)]
 if unexpected:
