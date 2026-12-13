@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "omaspaces.browser",
   "name": "OmaSpaces",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "author": "Mateusz Ruszkowski",
   "license": "MIT",
   "description": "Shows when an agent's browser Space is waiting for you, and opens the OmaSpaces picker",

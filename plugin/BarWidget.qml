@@ -72,7 +72,7 @@ BarWidget {
   ShellIpc {
     target: "omaspaces.browser"
     function cycle(): void { root.broadcast("cycleFocused") }
-    function version(): string { return "0.5.0" }
+    function version(): string { return "0.8.1" }
   }
 
   Loader {

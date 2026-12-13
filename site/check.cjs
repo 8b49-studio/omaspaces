@@ -9,6 +9,25 @@ const { pathToFileURL } = require('node:url');
 const directory = path.resolve(process.argv[2] || 'dist/site');
 const index = pathToFileURL(path.join(directory, 'index.html')).href;
 
+async function checkDownloads(page) {
+  const version = await page.innerText('.version');
+  assert.match(version, /^v\d+\.\d+\.\d+$/);
+  const archive = 'omaspaces-' + version.slice(1) + '.tar.gz';
+  assert.equal(await page.getAttribute('#install a[download]', 'href'), archive);
+  assert.ok((await page.innerText('#commands')).includes('tar -xzf ' + archive));
+  const links = await page.locator('a[download]').all();
+  assert.equal(links.length, 2);
+  for (const link of links) {
+    const download = page.waitForEvent('download');
+    await link.click();
+    const file = await download;
+    assert.equal(file.suggestedFilename(), archive);
+    assert.equal(await link.getAttribute('href'), archive);
+    const hash = createHash('sha256').update(fs.readFileSync(await file.path())).digest('hex');
+    assert.equal(fs.readFileSync(path.join(directory, 'SHA256SUMS'), 'utf8'), hash + '  ./' + archive + '\n');
+  }
+}
+
 async function check(browser) {
   const page = await browser.newPage({ locale: 'pl-PL', reducedMotion: 'reduce' });
   const errors = [];
@@ -34,7 +53,7 @@ async function check(browser) {
       const before = await preview.boundingBox();
       assert.ok((await step.boundingBox()).y < before.y);
       await step.press('Enter');
-      assert.equal(await step.innerText(), pl ? 'Oddaj agentowi' : 'Hand back');
+      assert.equal(await step.innerText(), pl ? 'Oddaj agentowi' : 'Hand to agent');
       assert.ok((await preview.boundingBox()).width > before.width);
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
       await step.click();
@@ -43,6 +62,7 @@ async function check(browser) {
       assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
     }
+    await checkDownloads(page);
     await page.click('#language');
   }
   await page.click('[data-id=code]');
@@ -55,7 +75,7 @@ async function check(browser) {
   await page.click('[data-id=code]');
   assert.equal(await step.innerText(), 'Oddaj agentowi');
   await page.click('#language');
-  assert.equal(await step.innerText(), 'Hand back');
+  assert.equal(await step.innerText(), 'Hand to agent');
   await page.reload();
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'tokyo');
@@ -69,20 +89,6 @@ async function check(browser) {
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.click('#copy');
   assert.equal(await page.evaluate(() => window.getSelection().toString()), await page.textContent('#commands'));
-  const version = await page.innerText('.version');
-  assert.match(version, /^v\d+\.\d+\.\d+$/);
-  const archive = 'omaspaces-' + version.slice(1) + '.tar.gz';
-  assert.equal(await page.getAttribute('#install a[download]', 'href'), archive);
-  assert.ok((await page.innerText('#commands')).includes('tar -xzf ' + archive));
-  for (const link of await page.locator('a[download]').all()) {
-    const download = page.waitForEvent('download');
-    await link.click();
-    const file = await download;
-    assert.equal(file.suggestedFilename(), archive);
-    assert.equal(await link.getAttribute('href'), archive);
-    const hash = createHash('sha256').update(fs.readFileSync(await file.path())).digest('hex');
-    assert.equal(fs.readFileSync(path.join(directory, 'SHA256SUMS'), 'utf8'), hash + '  ./' + archive + '\n');
-  }
   assert.deepEqual(errors, []);
   await page.close();
   console.log('Offline site, keyboard, reduced motion and download checks passed');
@@ -100,7 +106,7 @@ async function checkTouch(browser) {
   assert.ok(box.y + box.height <= 844);
   assert.equal(await page.innerText('#task'), 'Agent waiting');
   await step.tap();
-  assert.equal(await step.innerText(), 'Hand back');
+  assert.equal(await step.innerText(), 'Hand to agent');
   await step.tap();
   assert.equal(await step.innerText(), 'Take control');
   const moving = () => page.locator('#demo').evaluate(demo => demo.getAnimations({ subtree: true }).some(animation =>

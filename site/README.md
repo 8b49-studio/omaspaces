@@ -2,7 +2,7 @@
 
 [OmaSpaces](https://omaspaces.8b49.cc) is a project by [8B49 Studio](https://8b49.cc). The [site source](https://github.com/8b49-studio/omaspaces/tree/main/site) runs from disk or a static host, including a subdirectory. The page loads its assets locally and uses no analytics.
 
-Select the train window and choose **Take control**, then **Hand back**. The demo remembers who controls each window while you switch tasks. The background moves while the agent works in the selected window. It stays still when you take control or enable reduced motion. The demo simulates the handoff. **App screenshots** opens images from the source release.
+Select the train window and choose **Take control**, then **Hand to agent**. The demo remembers who controls each window while you switch tasks. The background moves while the agent works in the selected window. It stays still when you take control or enable reduced motion. The demo simulates the handoff. **App screenshots** opens images from the source release.
 
 ## Build
 
@@ -11,12 +11,12 @@ Use Python 3.11 or later. First [build the matching release](../packaging/README
 ```sh
 python3 site/build.py
 # Or specify a release directory containing assets/
-python3 site/build.py dist/8b49-studio/0.8.0
+python3 site/build.py dist/8b49-studio/0.8.1
 ```
 
 Open `dist/site/index.html`. If the builder lists unexpected files in `dist/site/`, check them and remove obsolete outputs before you rebuild. The builder leaves those files untouched.
 
-For version 0.8.0, serve the contents of `dist/site/` or unpack `dist/omaspaces-site-0.8.0.zip` into an empty web root. Both contain the same files, including the source download and its checksum. Keep the Git checkout and package builds outside the web root. The scripts do not publish anything.
+For version 0.8.1, serve the contents of `dist/site/` or unpack `dist/omaspaces-site-0.8.1.zip` into an empty web root. Both contain the same files, including the source download and its checksum. Keep the Git checkout and package builds outside the web root. The scripts do not publish anything.
 
 ## Check
 

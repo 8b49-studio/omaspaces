@@ -62,7 +62,7 @@
   <div class="pitch wrap">
     <div class="meta"><span class="version">v@VERSION@</span><span data-pl="Otwarty kod">Open source</span><b>·</b> MIT</div>
     <h1><span data-pl="Daj agentom">Give your agents</span><br><em data-pl="własne okna.">their own Spaces.</em></h1>
-    <p data-pl="Każdy agent AI pracuje w tle we własnym oknie Chrome na Omarchy. Gdy poprosi o pomoc, przejmij kartę i oddaj ją jednym skrótem.">On Omarchy, AI agents browse in their own Chrome windows while you work. When one asks for help, take over the tab and hand it back with a shortcut.</p>
+    <p data-pl="Każdy agent AI pracuje w tle we własnym oknie Chrome na Omarchy. Przejmij kartę jednym kliknięciem, a potem oddaj ją agentowi i obserwuj jego pracę.">On Omarchy, AI agents browse in their own Chrome windows while you work. Take control of a tab with one click, then hand it back and watch the agent work.</p>
     <div class="actions">
       <a class="button primary" href="#install"><svg><use href="#down"/></svg><span data-pl="Pobierz OmaSpaces">Get OmaSpaces</span></a>
       <a class="button secondary" href="#demo"><svg><use href="#play"/></svg><span data-pl="Wypróbuj demo">Try the demo</span></a>
@@ -131,7 +131,7 @@
         </button>
       </div>
     </div>
-    <p class="note" data-pl="To symulacja. Wybierz okno, by zmienić zadanie. W aplikacji Alt + S otwiera przegląd, a Super + Alt + R oddaje kartę agentowi.">This is a simulation. Select a window to switch tasks. In the app, Alt + S opens the overview and Super + Alt + R hands the tab back.</p>
+    <p class="note" data-pl="To symulacja. Wybierz okno, by zmienić zadanie. W Chrome przycisk „Oddaj agentowi” zostawia okno na ekranie. Animacja na pasku kart oznacza, że steruje agent.">This is a simulation. Select a window to switch tasks. In Chrome, Hand to agent keeps the window visible. A moving highlight on the tab strip shows when the agent has control.</p>
   </section>
   <section class="info" id="install">
     <div>
@@ -166,7 +166,7 @@ omaspaces --version</code></pre>
       </details>
       <details>
         <summary data-pl="Kiedy przejmuję kartę?">When do I take over?</summary>
-        <p data-pl="Agent sam prosi o pomoc przez handOff(). Dostajesz powiadomienie bez adresu strony. Otwórz panel skrótem Super + Alt + B, wybierz okno i naciśnij Enter. Po zakończeniu użyj Super + Alt + R w Chrome.">The agent explicitly calls handOff() when it needs help. A desktop notification leaves out the page URL. Press Super + Alt + B, select a Space and press Enter. To return control, press Super + Alt + R in Chrome.</p>
+        <p data-pl="Zanim zaczniesz pisać lub klikać, wybierz „Przejmij” obok koła zębatego. Jeśli agent poprosi o pomoc w tle, naciśnij Super + Alt + B, wybierz okno i naciśnij Enter. Aby oddać wybraną kartę, kliknij „Oddaj agentowi”. Skrót Super + Alt + R także oddaje sterowanie, ale ukrywa okno.">Click Take control beside the gear before typing or clicking in Chrome. If an agent asks for help in the background, press Super + Alt + B, select its Space and press Enter. Click Hand to agent to return the selected tab. Super + Alt + R also returns control and hides the window.</p>
       </details>
       <details>
         <summary data-pl="Które okna dzielą logowanie?">Which windows share sign-ins?</summary>

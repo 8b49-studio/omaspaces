@@ -41,7 +41,7 @@ const states = {
   working: { title: ['Agent working', 'Agent pracuje'], action: take },
   held: {
     title: ['You have control', 'Ty sterujesz'],
-    action: { label: ['Hand back', 'Oddaj agentowi'], icon: 'return', next: 'working' }
+    action: { label: ['Hand to agent', 'Oddaj agentowi'], icon: 'return', next: 'working' }
   },
   kept: {
     title: ['Saved for you', 'Zachowane'],
