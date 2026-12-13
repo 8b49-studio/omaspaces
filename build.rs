@@ -1,15 +1,10 @@
 fn main() {
-    println!("cargo:rerun-if-changed=src/window.cpp");
-    let qt = pkg_config::Config::new()
-        .cargo_metadata(false)
-        .atleast_version("6.8")
-        .probe("Qt6WebEngineWidgets")
-        .unwrap();
-    cc::Build::new()
-        .cpp(true)
-        .std("c++20")
-        .includes(qt.include_paths)
-        .file("src/window.cpp")
-        .compile("window");
-    pkg_config::probe_library("Qt6WebEngineWidgets").unwrap();
+    let path = "/usr/include/cef/include/cef_version.h";
+    println!("cargo:rerun-if-changed={path}");
+    let header = std::fs::read_to_string(path).expect("install the Arch cef package");
+    assert!(
+        header.contains("#define CEF_VERSION \"158.0.7+"),
+        "expected cef 158.0.7"
+    );
+    println!("cargo:rustc-link-arg-bin=omaspaces-cef=-Wl,-rpath,/usr/lib/cef");
 }

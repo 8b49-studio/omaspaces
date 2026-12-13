@@ -1,0 +1,8 @@
+{"tabs": 1, "idle": {"processes": 9, "pss_mib": 333, "cpu_s": 0.77}}
+{"tabs": 8, "idle": {"processes": 16, "pss_mib": 427, "cpu_s": 2.43}}
+{"tabs": 8, "workers": 1, "ms": 19, "loaded": {"processes": 16, "pss_mib": 428, "cpu_s": 2.45}}
+{"tabs": 8, "workers": 4, "ms": 30, "loaded": {"processes": 16, "pss_mib": 428, "cpu_s": 2.56}}
+{"tabs": 32, "idle": {"processes": 40, "pss_mib": 641, "cpu_s": 5.47}}
+{"tabs": 32, "workers": 1, "ms": 19, "loaded": {"processes": 40, "pss_mib": 641, "cpu_s": 5.49}}
+{"tabs": 32, "workers": 4, "ms": 25, "loaded": {"processes": 40, "pss_mib": 641, "cpu_s": 5.57}}
+{"tabs": 1, "idle": {"processes": 9, "pss_mib": 386, "cpu_s": 4.71}}

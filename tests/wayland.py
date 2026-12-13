@@ -2,6 +2,7 @@
 
 import json
 import os
+import runpy
 import secrets
 import shlex
 import subprocess as sp
@@ -21,11 +22,11 @@ class Page(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(b"""<button>Ready</button><output></output><script>
+        self.wfile.write(b"""<input aria-label="Name"><button>Ready</button><output></output><script>
 const out = document.querySelector("output")
 out.textContent = localStorage.receipt + "|" + document.cookie
 document.querySelector("button").onclick = e => {
-  if (!e.isTrusted) return
+  if (!e.isTrusted || document.querySelector("input").value !== location.search.slice(1)) return
   const token = location.search.slice(1)
   document.cookie = "test=" + token + "; Max-Age=3600; Path=/"
   localStorage.receipt = token
@@ -47,31 +48,36 @@ def command(*args):
     return sp.check_output(args, text=True, timeout=12).strip()
 
 
-def return_button(pid):
-    def find():
-        data = json.loads(command("agent-desktop", "list-windows", "--app", "omaspaces"))
-        return next((w["id"] for w in data.get("data", []) if w["pid"] == pid
-                     and w["title"].endswith(profile)), None)
-
-    window = until(find)
-    tree = command("agent-desktop", "snapshot", "--session", profile, "--app",
-                   "omaspaces", "--window-id", window, "-i")
-    ref = sp.check_output(
-        ["jq", "-er", '..|objects|select(.name?=="Return to agent")|.ref_id'],
-        input=tree, text=True).strip()
-    assert json.loads(command("agent-desktop", "click", "--session", profile, ref))["ok"]
-
-
 def node(source):
     return sp.check_output([binary, "nodejs"], text=True, input=source, timeout=12,
                            env={**os.environ, "OMASPACES_PROFILE": profile}).strip()
 
 
-def run(root, previous):
+def replay(root, start):
+    trial = legacy["Trial"]("omaspaces", root)
+    trial.env.update(PATH=str(Path(binary).parent) + ":" + os.environ["PATH"],
+                     OMASPACES_PROFILE=profile)
+    ready = time.monotonic()
+    for cold in (True, False):
+        server.route = "/" + secrets.token_hex(8)
+        server.receipt = "Verified-" + secrets.token_hex(10)
+        server.arrivals = []
+        if not cold:
+            start = time.monotonic()
+        result = trial.execute(f"http://127.0.0.1:{server.server_port}{server.route}", cold)
+        elapsed = round(1000 * (time.monotonic() - start))
+        assert server.receipt in result and "Booking" in result and "Confirm" in result.split(server.receipt)[0], result
+        assert len(server.arrivals) == 1
+        print(json.dumps(dict(cold=cold, socket_ms=round(1000*(ready-start)) if cold else 0,
+                              get_ms=round(1000*(server.arrivals[0]-start)), receipt_ms=elapsed)),
+              flush=True)
+
+
+def run(root, previous, old=None):
     pidfile = root / "pid"
     pidfile.unlink(missing_ok=True)
     env = dict(XDG_DATA_HOME=root / "data", XDG_CACHE_HOME=root / "cache",
-               OMASPACES_PROFILE=profile, QT_QPA_PLATFORM="wayland")
+               OMASPACES_PROFILE=profile)
     launcher = root / "launch"
     launcher.write_text("#!/bin/sh\necho $$ > " + str(pidfile) + "\nexec env " +
                         shlex.join([f"{k}={v}" for k, v in env.items()] + [binary]) +
@@ -90,16 +96,33 @@ def run(root, previous):
 
     try:
         until(sock.exists)
+        if legacy:
+            return replay(root, start)
+        if old:
+            node(f"""
+import assert from 'node:assert/strict'
+const [saved] = await listTaskSpaces()
+assert.equal(saved.attached,false)
+assert.deepEqual(saved.labels,['p1','p2'])
+await assert.rejects(useTaskSpace({old}),/closed or unknown/)
+const t=await reattachTaskSpace(saved.spaceId)
+await t.page("p2").waitForSelector("button")
+assert.ok((await t.page("p2").snapshot()).includes("{previous}|test={previous}"))
+await t.finish({{keep:[]}})
+""")
         for i in range(2):
             token = secrets.token_hex(8)
             source = f"""
 import assert from 'node:assert/strict'
-const t = {'await useTaskSpace(' + task + ')' if i else 'await createTaskSpace("Test")'}
+const t = {'await useTaskSpace(' + task + ')' if i else 'await createTaskSpace("Test", {durable:true})'}
 const p = t.page('p1')
 await p.goto('http://127.0.0.1:{server.server_port}/?{token}')
 const initial = await p.snapshot()
 assert.ok(initial.includes('Ready'), initial)
 assert.ok(initial.includes('{previous + "|test=" + previous if previous else "undefined|"}'), initial)
+const tree=await p.ax()
+const ref=tree.split('\\n').find(row=>row.includes('textbox')).split(' ').at(-1)
+await p.fill(ref,"{token}")
 await p.click('button')
 for(let n=0; n<100; n++) {{
   if((await p.snapshot()).includes('Trusted-{token}')) break
@@ -116,40 +139,34 @@ console.log(t.spaceId)
                 first = elapsed
             previous = token
         win = until(client)
-        assert not win["xwayland"] and win["mapped"]
+        assert win["class"]=="omaspaces" and not win["xwayland"] and win["mapped"]
         assert win["workspace"]["name"] == "special:" + profile
         focus = before == json.loads(command("hyprctl", "activewindow", "-j")).get("address")
         node(f"""
 import assert from 'node:assert/strict'
 const t = await useTaskSpace({task})
+await t.page("p2").goto('http://127.0.0.1:{server.server_port}/?restore')
 await t.handOff()
 await assert.rejects(t.page('p1').snapshot(), /Human has control/)
 await assert.rejects(t.waitForControl({{timeout:40}}), /Still under human control/)
 const other = await createTaskSpace("Independent")
 await other.finish({{keep:[]}})
 """)
-        return_button(pid)
-        node(f"""
-import assert from 'node:assert/strict'
-const t = await useTaskSpace({task})
-assert.ok((await t.waitForControl({{timeout:2000}})).resumed)
-assert.ok((await t.page('p1').snapshot()).includes('Trusted-{token}'))
-await t.finish({{keep:[]}})
-await assert.rejects(useTaskSpace({task}), /closed or unknown/)
-""")
         print(json.dumps(dict(first_ms=first, warm_ms=elapsed, same_focus=focus)), flush=True)
-        return previous
+        return previous, task
     finally:
-        if win := client():
+        if win := until(client):
             command("hyprctl", "dispatch", 'hl.dsp.window.close({window="address:' + win["address"] + '"})')
         until(lambda: not Path(f"/proc/{pid}").exists())
 
 
 binary = os.path.abspath(os.environ.get("OMASPACES_BIN", "target/release/omaspaces"))
-server = HTTPServer(("127.0.0.1", 0), Page)
+legacy = runpy.run_path("archive/chrome-0.8.1/tests/compare.py") if os.getenv("REPLAY") else None
+server = HTTPServer(("127.0.0.1", 0), legacy["Form"] if legacy else Page)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 for _ in range(int(os.environ.get("ROUNDS", 1))):
     profile = "probe" + secrets.token_hex(5)
     with tempfile.TemporaryDirectory() as folder:
         receipt = run(Path(folder), "")
-        run(Path(folder), receipt)
+        if not legacy:
+            run(Path(folder), *receipt)

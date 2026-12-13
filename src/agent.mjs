@@ -1,14 +1,17 @@
 import {connect} from 'node:net'
 import {setTimeout as delay} from 'node:timers/promises'
 
-function call(op, params = {}) {
+function call(op, params, {timeout = 30000, signal} = {}) {
   return new Promise((resolve, reject) => {
-    const socket = connect(process.env.OMASPACES_SOCKET)
+    signal?.throwIfAborted()
+    const request = JSON.stringify({op, ...params}) + '\n'
+    const socket = connect({path: process.env.OMASPACES_SOCKET, signal})
+    const timer = setTimeout(() => socket.destroy(new Error('Browser timed out')), timeout)
+    socket.once('close', () => clearTimeout(timer))
     let data = ''
     socket.setEncoding('utf8')
-    socket.setTimeout(30000, () => socket.destroy(new Error('Browser timed out')))
     socket.on('error', reject)
-    socket.on('connect', () => socket.write(JSON.stringify({op, ...params}) + '\n'))
+    socket.on('connect', () => socket.write(request))
     socket.on('data', chunk => { data += chunk })
     socket.on('end', () => {
       try {
@@ -20,31 +23,43 @@ function call(op, params = {}) {
   })
 }
 
-function task(id) {
-  const page = {
-    label: 'p1',
-    goto: url => call('goto', {id, arg: url}),
-    snapshot: () => call('snapshot', {id}),
-    click: selector => call('click', {id, arg: selector})
+async function wait(op, params, message, {timeout = 30000, interval = 100, signal} = {}) {
+  const end = performance.now() + timeout
+  while (performance.now() < end) {
+    if (await call(op, params, {timeout: end - performance.now(), signal})) return true
+    const remaining = end - performance.now()
+    await delay(Math.max(0, Math.min(interval, remaining)), undefined, {signal})
+    if (remaining <= interval) break
   }
+  throw new Error(message)
+}
+
+function task(id) {
   return {
     spaceId: id,
-    page(label) {
-      if (label !== 'p1') throw new Error('Only p1 is available')
-      return page
-    },
-    handOff: () => call('handoff', {id}),
-    async waitForControl({timeout = 300000, interval = 100} = {}) {
-      const end = performance.now() + timeout
-      while (!await call('control', {id})) {
-        if (performance.now() >= end) throw new Error('Still under human control')
-        await delay(Math.min(interval, end - performance.now()))
+    pages: options => call('pages', {id}, options),
+    page(label = 'p1') {
+      return {
+        label,
+        goto: (url, options) => call('goto', {id, label, arg: url}, options),
+        snapshot: options => call('snapshot', {id, label}, options),
+        ax: options => call('ax', {id, label}, options),
+        fill: (arg, value, options) => call('fill', {id, label, arg, value}, options),
+        click: (arg, options) => call('click', {id, label, arg}, options),
+        waitForSelector: (arg, options) =>
+          wait('waitForSelector', {id, label, arg}, 'Selector timed out', options)
       }
+    },
+    handOff: (label = 'p1', options) => call('handoff', {id, label}, options),
+    async waitForControl(options) {
+      await wait('control', {id}, 'Still under human control', {timeout: 300000, ...options})
       return {resumed: true}
     },
-    finish({keep}) {
-      if (!Array.isArray(keep) || keep.some(label => label !== 'p1')) throw new Error('Expected keep: [] or ["p1"]')
-      if (!keep.length) return call('finish', {id})
+    finish({keep, ...options}) {
+      if (!Array.isArray(keep) || keep.some(label => typeof label !== 'string')) {
+        throw new Error('Expected keep to be an array of page labels')
+      }
+      return call('finish', {id, keep}, options)
     }
   }
 }
@@ -52,12 +67,25 @@ function task(id) {
 const profile = process.env.OMASPACES_PROFILE
 Object.assign(globalThis, {
   profiles: async () => [{id: profile, name: profile}],
-  async createTaskSpace(name, {profileId = profile} = {}) {
+  listTaskSpaces: options => call('list', {}, options),
+  async createTaskSpace(name, {profileId = profile, durable = false, ...options} = {}) {
     if (profileId !== profile) throw new Error('Wrong profile')
-    return task(await call('create', {name}))
+    return task(await call('create', {name, durable}, options))
   },
-  async useTaskSpace(id) {
-    await call('control', {id})
+  async taskSpace(name, options = {}) {
+    if (typeof name !== 'string' || !name.trim()) throw new Error('Expected a task name')
+    if (options.profileId !== undefined && options.profileId !== profile) throw new Error('Wrong profile')
+    const matches = (await listTaskSpaces(options)).filter(space => space.name === name)
+    if (!matches.length) return createTaskSpace(name, options)
+    if (matches.length > 1) throw new Error('Ambiguous task name. Use a task ID')
+    return useTaskSpace(matches[0].spaceId, options)
+  },
+  async useTaskSpace(id, options) {
+    await call('control', {id}, options)
+    return task(id)
+  },
+  async reattachTaskSpace(id, options) {
+    if (!await call('attach', {id}, options)) throw new Error('Could not reattach task')
     return task(id)
   }
 })

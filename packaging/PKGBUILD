@@ -1,0 +1,19 @@
+pkgname=omaspaces
+pkgver=0.10.0_dev
+pkgrel=${OMASPACES_PKGREL:-1}
+pkgdesc='Native Wayland browser preview with separate human and agent tabs'
+arch=(x86_64)
+license=(MIT)
+depends=('cef=158.0.7' glibc gcc-libs)
+optdepends=('nodejs>=22: run agent scripts')
+makedepends=(cargo desktop-file-utils python)
+options=(!debug !strip)
+
+build() {
+  cd "$startdir/../.."
+  packaging/stage.sh "$srcdir/usr"
+}
+
+package() {
+  cp -a "$srcdir/usr" "$pkgdir/"
+}

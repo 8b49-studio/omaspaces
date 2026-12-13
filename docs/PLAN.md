@@ -4,20 +4,22 @@ The user should browse normally, see which tab an agent controls, take over for 
 
 ## Available now
 
-The preview opens a regular browser window with navigation, movable tabs and a profile per process. A script creates a separate task tab and can use it again from another command. The toolbar indicates ownership and lets a person take or return control. The [test record](RESULTS.md) covers synthetic pages and clean restarts only.
+The preview opens a regular browser window with navigation, keyboard and toolbar tab switching and a profile per process. A script creates a separate task tab and can use it again from another command. The toolbar indicates ownership and lets a person take or return control. The [test record](RESULTS.md) covers synthetic pages, clean restarts, renderer recovery and input timing.
 
 | Operation | Preview contract |
 | --- | --- |
 | skill, nodejs | Choose the executable on the current host. The local compatibility form `omaspaces run ego-browser nodejs` dispatches internally. |
 | profiles() | Reports only the configured profile. No discovery, import or account verification. |
-| createTaskSpace(name, {profileId}), useTaskSpace(id) | One page named p1, valid during this browser process. |
-| goto, snapshot, click | URL, body text and CSS selector respectively. A returned click confirms dispatch. Verify the effect on the page. |
+| createTaskSpace(name, {profileId}), useTaskSpace(id) | Starts with p1. A new label opens on goto. Optional durable tasks appear in listTaskSpaces after restart with new IDs. Call reattachTaskSpace first. |
+| goto, snapshot, ax, fill, click, waitForSelector | Navigate, read text or the accessibility tree, edit, click and wait. Fill and click accept CSS or a current tree reference. A returned click confirms dispatch. Verify the effect on the page. |
 | handOff(), waitForControl({timeout, interval}) | A human uses the toolbar to return control. Timeout rejects. A separate task can run while waiting. |
-| finish({keep}) | An empty array closes the task. Keeping p1 leaves the tab and handle open. |
+| finish({keep}) | An empty array closes the task. A nonempty list retains those labels. |
 
 On Omarchy select `omaspaces`. On a Mac with Ego Lite select `ego-browser`. Read the chosen executable's skill first, then pipe the shared script subset to its nodejs command. Keep selection in the project or session environment. Never change the global Ego command. Profiles, page handles, OS dialogs and localhost belong to the selected host. The two clients have different snapshot and element APIs. Cross-host script parity needs the contract suite below.
 
-## Backlog and acceptance
+## Release criteria
+
+The milestones below define the acceptance tests. The active engine is CEF. See [measured status and remaining gaps](RESULTS.md) before treating a milestone as complete.
 
 The numbers below are proposed targets. Run release builds on the same host, with a fixed local origin and identical pages. Record versions, power mode, display scale, failures and raw samples. Alternate candidates across at least 30 runs per configuration. Report median and p95 separately for successful and failed tasks.
 

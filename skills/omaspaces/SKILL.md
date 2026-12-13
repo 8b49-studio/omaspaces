@@ -1,24 +1,42 @@
 ---
 name: omaspaces
-description: Drive a task tab in the native OmaSpaces preview on Omarchy.
+description: Drive labeled task pages in the local OmaSpaces preview on rogo.
 ---
 
 # OmaSpaces
 
-Choose the local executable explicitly. Use the same OMASPACES_PROFILE for the running window and the client. A matching name in another browser does not share cookies. Use this preview with synthetic data. Never take over another task.
+Use this preview only on rogo with synthetic data. Choose the local executable explicitly. Never alias or intercept the global `ego-browser` command. Use the same `OMASPACES_PROFILE` for the running window and the client. Check the configured profile with `await profiles()`. A matching name in another browser does not share cookies.
 
 ```sh
 omaspaces nodejs <<'JS'
-const task = await createTaskSpace("Check docs", {profileId: "personal"})
+const task = await createTaskSpace("Check docs")
 console.log(task.spaceId)
 const page = task.page("p1")
 await page.goto("https://example.org")
+await page.waitForSelector("h1", {timeout: 5000})
 console.log(await page.snapshot())
+console.log(await page.ax())
 JS
 ```
 
-Save the numeric ID. Resume with `const task = await useTaskSpace(id)` while that window stays open. Use `await profiles()` to see the selected profile. Snapshot returns body text. The preview accepts a CSS selector for `await page.click("button")`. Check the resulting page before continuing.
+Save the numeric ID. Use `const task = await useTaskSpace(id)` in a later command while the task is attached. Only operate on your own tasks.
 
-For user input, call `await task.handOff()`. Ask the user to select **Return to agent** in the window. Only resume after `await task.waitForControl({timeout: 300000})` succeeds. A timeout leaves control with the user. Read a fresh snapshot. Close only your own task with `await task.finish({keep: []})`. To leave it open, use `keep: ["p1"]`.
+The legacy `taskSpace("Bench")` form creates a task or uses the only matching name in this profile. It rejects ambiguous names and detached tasks. Prefer explicit IDs for new scripts.
 
-On a Mac configured for Ego Lite use its own `ego-browser skill` and `ego-browser nodejs`. Do not alias commands globally or reuse task IDs across hosts.
+On an explicit `goto` between paths on one HTTP origin, the preview loads `about:blank` first so the next document accepts input in the background. This can add a history entry. Verify the destination after navigation.
+
+## Pages and actions
+
+The first `goto` on a new label such as `task.page("form")` opens that page. List labels with `await task.pages()`. Use `snapshot()` for body text and `ax()` for the accessibility tree. Read fresh references after navigation or handback.
+
+On a synthetic form, use `await page.fill("#name", "Sample")` and `await page.click("button")`. Both accept CSS selectors or an actual reference from the latest tree, in the form `"@<loader>-<node>"`. Use CSS for `waitForSelector`. Verify the effect of a click before continuing.
+
+## Control and recovery
+
+For user input, call `await task.handOff("form")` with the page label. Omitting the label selects `p1`. Ask the user to select **Return to agent** in the window. Resume only after `await task.waitForControl({timeout: 300000})` succeeds. A timeout leaves control with the user.
+
+Pass `{timeout, signal}` as the final options object to limit a request in milliseconds or cancel it with an AbortController. Requests default to 30 seconds. Control waits default to five minutes. Both waits accept `interval` in milliseconds and poll every 100 ms by default. Cancellation stops the client waiting. An action may already have run. Check the page before trying again.
+
+Tasks are ephemeral by default. For recovery across restarts, create a task with `await createTaskSpace("Check docs", {durable: true})`. Find the new ID for your saved task in `await listTaskSpaces()`. Each entry reports `spaceId`, `name`, `durable`, `labels`, `agent` and `attached`. After a restart, use `const task = await reattachTaskSpace(id)` for your detached durable task and obtain fresh page handles.
+
+Call `await task.finish({keep: ["p1"]})` to retain only that page, or `await task.finish({keep: []})` to close the task.

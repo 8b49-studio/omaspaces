@@ -2,7 +2,7 @@
 Type=Application
 Name=OmaSpaces
 Comment=Browse with human and agent tabs
-Exec=omaspaces
+Exec=omaspaces %u
 Icon=web-browser
 Terminal=false
 Categories=Network;WebBrowser;
