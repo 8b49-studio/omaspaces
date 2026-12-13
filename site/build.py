@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a static site and ZIP from the verified release assets."""
 import hashlib
+import io
 import sys
 import tarfile
 import tomllib
@@ -29,7 +30,10 @@ for name in ("style.css", "site.js", "lookout.js", "fonts/latin.woff2",
     files[name] = (site / name).read_bytes()
 
 # Keep the screenshots, logo and licensing tied to the download.
-with tarfile.open(assets / archive, "r:gz") as package:
+with tarfile.open(fileobj=io.BytesIO(source), mode="r:gz") as package:
+    manifest = tomllib.load(package.extractfile(f"omaspaces-{version}/Cargo.toml"))
+    if manifest["package"]["version"] != version:
+        sys.exit("Source archive version mismatch")
     for name, path in {
         "preview.png": "preview.png",
         "overview.png": "overview.png",
@@ -39,12 +43,20 @@ with tarfile.open(assets / archive, "r:gz") as package:
         files[name] = package.extractfile(f"omaspaces-{version}/{path}").read()
 
 output = repo / "dist/site"
+unexpected = [path for path in output.rglob("*")
+              if path.is_symlink() or (path.is_file() and path.relative_to(output).as_posix() not in files)]
+if unexpected:
+    sys.exit("Unexpected files in dist/site. Check them before rebuilding:\n" +
+             "\n".join(map(str, sorted(unexpected))))
+
 bundle = output.parent / f"omaspaces-site-{version}.zip"
-with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as website:
+with zipfile.ZipFile(bundle, "w") as website:
     for name, data in files.items():
         dest = output / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
-        website.writestr(name, data)
+        entry = zipfile.ZipInfo(name)
+        entry.external_attr = 0o644 << 16
+        website.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
 print(output / "index.html")
 print(bundle)
