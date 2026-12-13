@@ -807,7 +807,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 visible: newDialog.choosing && !backend.profiles.length
                 focusPolicy: Qt.StrongFocus
-                text: qsTr("Import from another browser")
+                text: qsTr("Import data")
                 onClicked: {
                     newDialog.importAfterClose = true
                     newDialog.reject()

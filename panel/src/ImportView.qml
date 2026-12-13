@@ -24,16 +24,24 @@ Dialog {
     readonly property real scaleFactor: Math.max(1, theme.textSize / 12)
     readonly property color quiet: Qt.alpha(theme.foreground, 0.74)
     readonly property bool complete: !!profileImport.result.id
+    readonly property bool files: profileImport.fileMode
+    readonly property bool scanAgain: !files && (!hasSource || profileImport.error === "Unknown source profile")
     readonly property var source: profileImport.sources[sourceBox.currentIndex] ?? ({})
     readonly property bool hasSource: !!source.id
     readonly property var selected: ({
         bookmarks: bookmarks.enabled && bookmarks.checked,
         history: history.enabled && history.checked,
         extensions: extensions.enabled && extensions.checked,
-        emailHint: emailHint.enabled && emailHint.checked
+        emailHint: emailHint.enabled && emailHint.checked,
+        cookies: cookies.enabled && cookies.checked
     })
-    readonly property bool canStart: !profileImport.busy && !complete && hasSource && nameInput.text.trim() !== ""
-        && Object.values(selected).some(value => value)
+    readonly property bool sessions: selected.cookies
+    // The footer shows one line, so the guidance stays visible when the options scroll.
+    readonly property string guide: !files && hasSource && !complete
+        ? (sessions ? qsTr("Agents on this profile will be signed in as you.") : qsTr("Passwords are never imported.")) : ""
+    readonly property bool canStart: !profileImport.busy && !profileImport.choosing && !complete && (files
+        ? fileProfileName.text.trim() !== "" && (!!profileImport.bookmarksFile || !!profileImport.historyFile)
+        : hasSource && nameInput.text.trim() !== "" && Object.values(selected).some(value => value))
     readonly property string complaint: {
         switch (profileImport.error) {
         case "": return ""
@@ -42,14 +50,25 @@ Dialog {
         case "Unknown source profile": return qsTr("The source profile is gone. Scan again.")
         case "Invalid profile name": return qsTr("Choose a shorter profile name with letters or numbers.")
         case "Profile already exists": return qsTr("That name is taken. Choose a different name.")
+        case "File chooser unavailable": return qsTr("The system file picker is unavailable. Try again.")
+        case "Choose a local file": return qsTr("Choose a local file.")
+        case "Choose at least one file": return qsTr("Choose at least one file.")
+        case "Invalid bookmarks file": return qsTr("Choose an HTML bookmarks file exported from Chrome.")
+        case "Invalid history file": return qsTr("Choose a Chrome history JSON file from Google Takeout.")
+        case "Import file changed": return qsTr("A file changed. Choose it again.")
+        case "File too large": return qsTr("Choose files up to 128 MiB each.")
         case "History unavailable. Close the source browser and retry.": return qsTr("Close the source browser and try again.")
+        case "Sign-in data unavailable. Close the source browser and retry.": return qsTr("Close the source browser and try again.")
+        case "Keyring access declined. Unlock the keyring and retry.": return qsTr("Keyring access was declined. Unlock the keyring and try again.")
+        case "Keyring unavailable. Unlock the login keyring and retry.": return qsTr("The keyring is unavailable. Unlock the login keyring and try again.")
         case "Choose available data":
-        case "Nothing to import": return qsTr("No eligible items found in the selected categories.")
-        default: return qsTr("Import failed. Check the source profile and try again.")
+        case "Nothing to import": return files ? qsTr("No bookmarks or visits found.") : qsTr("No eligible items found in the selected categories.")
+        default: return files ? qsTr("Import failed. Check your files and try again.") : qsTr("Import failed. Check the source profile and try again.")
         }
     }
 
     onAboutToShow: profileImport.discover()
+    onAboutToHide: profileImport.dismiss()
     background: Rectangle {
         color: theme.background
         radius: theme.radius
@@ -57,19 +76,50 @@ Dialog {
     }
     Overlay.modal: Rectangle { color: "#99000000" }
 
-    header: Label {
-        topPadding: 14
-        leftPadding: 16
-        rightPadding: 16
-        color: theme.foreground
-        font.pixelSize: Math.round(18 * view.scaleFactor)
-        font.weight: Font.DemiBold
-        text: view.complete ? qsTr("Profile created") : qsTr("Import from a browser")
-        wrapMode: Text.Wrap
+    header: RowLayout {
+        spacing: 4
+        Label {
+            visible: view.complete
+            Layout.fillWidth: true
+            Layout.topMargin: 14
+            Layout.leftMargin: 16
+            color: theme.foreground
+            font.pixelSize: Math.round(18 * view.scaleFactor)
+            font.weight: Font.DemiBold
+            text: qsTr("Profile created")
+            wrapMode: Text.Wrap
+        }
+        FormButton {
+            objectName: "importBrowserMode"
+            visible: !view.complete
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.topMargin: 12
+            Layout.leftMargin: 16
+            text: qsTr("Browser")
+            primary: !view.files
+            Accessible.selected: primary
+            enabled: !profileImport.busy && !profileImport.choosing
+            onClicked: profileImport.setFileMode(false)
+        }
+        FormButton {
+            objectName: "importFilesMode"
+            visible: !view.complete
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.topMargin: 12
+            Layout.rightMargin: 16
+            text: qsTr("Files")
+            primary: view.files
+            Accessible.selected: primary
+            enabled: !profileImport.importing && !profileImport.choosing
+            onClicked: profileImport.setFileMode(true)
+        }
     }
 
     contentItem: ScrollView {
         id: scroller
+        objectName: "importScroll"
         clip: true
         contentWidth: availableWidth
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -80,7 +130,7 @@ Dialog {
 
             Label {
                 Layout.fillWidth: true
-                visible: !view.complete && !view.hasSource && !view.complaint
+                visible: !view.complete && !view.files && !view.hasSource && !view.complaint
                 wrapMode: Text.Wrap
                 text: profileImport.busy ? qsTr("Looking for local profiles…") : qsTr("No supported browser profiles found.")
             }
@@ -93,13 +143,32 @@ Dialog {
                 font.bold: true
             }
             Label {
+                objectName: "importCounts"
                 Layout.fillWidth: true
-                visible: view.complete && (profileImport.result.bookmarks > 0 || profileImport.result.history > 0 || profileImport.result.extensions > 0)
+                visible: view.complete && (profileImport.result.bookmarks > 0 || profileImport.result.history > 0 || profileImport.result.extensions > 0 || profileImport.result.cookies > 0)
                 wrapMode: Text.Wrap
-                text: qsTr("Bookmarks %1   ·   Visits %2   ·   Store links %3")
+                text: view.files ? qsTr("Bookmarks %1   ·   Visits %2")
+                    .arg(profileImport.result.bookmarks ?? 0)
+                    .arg(profileImport.result.history ?? 0)
+                    : qsTr("Bookmarks %1   ·   Visits %2   ·   Store links %3   ·   Cookies %4")
                     .arg(profileImport.result.bookmarks ?? 0)
                     .arg(profileImport.result.history ?? 0)
                     .arg(profileImport.result.extensions ?? 0)
+                    .arg(profileImport.result.cookies ?? 0)
+            }
+            Label {
+                objectName: "sessionsShared"
+                Layout.fillWidth: true
+                visible: view.complete && profileImport.result.cookies > 0
+                wrapMode: Text.Wrap
+                text: qsTr("Agents on this profile can use the imported sessions. Some sites may still ask you to sign in.")
+            }
+            Label {
+                objectName: "importSkipped"
+                Layout.fillWidth: true
+                visible: view.complete && profileImport.result.skipped > 0
+                text: (view.files ? qsTr("Skipped %1") : qsTr("Skipped cookies %1")).arg(profileImport.result.skipped ?? 0)
+                color: view.quiet
             }
             Label {
                 objectName: "emailHintSaved"
@@ -109,7 +178,7 @@ Dialog {
                 text: qsTr("Find the email hint for this profile in OmaSpaces settings. OmaSpaces never sends it to websites automatically.")
             }
             ColumnLayout {
-                visible: !view.complete && profileImport.sources.length > 0
+                visible: !view.complete && !view.files && profileImport.sources.length > 0
                 enabled: !profileImport.busy
                 Layout.fillWidth: true
                 spacing: 3
@@ -178,7 +247,7 @@ Dialog {
                     id: bookmarks
                     objectName: "wantBookmarks"
                     Layout.fillWidth: true
-                    implicitHeight: Math.round(30 * view.scaleFactor)
+                    implicitHeight: Math.round(28 * view.scaleFactor)
                     enabled: view.source.bookmarks === true
                     text: qsTr("Bookmarks")
                 }
@@ -186,15 +255,23 @@ Dialog {
                     id: history
                     objectName: "wantHistory"
                     Layout.fillWidth: true
-                    implicitHeight: Math.round(30 * view.scaleFactor)
+                    implicitHeight: Math.round(28 * view.scaleFactor)
                     enabled: view.source.history === true
                     text: qsTr("Browsing history")
+                }
+                CheckBox {
+                    id: cookies
+                    objectName: "wantCookies"
+                    Layout.fillWidth: true
+                    implicitHeight: Math.round(28 * view.scaleFactor)
+                    enabled: view.source.cookies === true
+                    text: qsTr("Sign-in sessions (agents can use them too)")
                 }
                 CheckBox {
                     id: extensions
                     objectName: "wantExtensions"
                     Layout.fillWidth: true
-                    implicitHeight: Math.round(30 * view.scaleFactor)
+                    implicitHeight: Math.round(28 * view.scaleFactor)
                     enabled: view.source.extensions === true
                     text: qsTr("Extension links in bookmarks")
                 }
@@ -202,20 +279,53 @@ Dialog {
                     id: emailHint
                     objectName: "wantEmailHint"
                     Layout.fillWidth: true
-                    implicitHeight: Math.round(30 * view.scaleFactor)
+                    implicitHeight: Math.round(28 * view.scaleFactor)
                     visible: view.source.emailHint === true
                     enabled: visible
                     text: qsTr("Email hint for sign-in")
                 }
             }
 
-            Label {
+            ColumnLayout {
+                visible: !view.complete && view.files
+                enabled: !profileImport.busy && !profileImport.choosing
                 Layout.fillWidth: true
-                visible: view.hasSource && !profileImport.importing && !view.complaint
-                text: qsTr("Passwords and cookies stay in the source browser. Sign in again on each site.")
-                color: view.quiet
-                font.pixelSize: theme.textSize
-                wrapMode: Text.Wrap
+                spacing: 8
+                TextField {
+                    id: fileProfileName
+                    objectName: "fileProfileName"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    implicitHeight: Math.round(44 * view.scaleFactor)
+                    Material.roundedScale: theme.radius
+                    maximumLength: 32
+                    placeholderText: qsTr("New profile name")
+                    Accessible.name: placeholderText
+                    selectByMouse: true
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Choose one file or both.")
+                    color: view.quiet
+                    wrapMode: Text.Wrap
+                }
+                FileRow {
+                    category: "bookmarks"
+                    title: qsTr("Chrome bookmarks (HTML)")
+                    filename: profileImport.bookmarksFile
+                }
+                FileRow {
+                    category: "history"
+                    title: qsTr("Google Takeout history (JSON)")
+                    filename: profileImport.historyFile
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Extract History.json or BrowserHistory.json from the archive first.")
+                    color: view.quiet
+                    font.pixelSize: theme.textSize
+                    wrapMode: Text.Wrap
+                }
             }
         }
     }
@@ -226,8 +336,41 @@ Dialog {
         history.checked = false
         extensions.checked = false
         emailHint.checked = false
+        cookies.checked = false
     }
     onSourceChanged: if (source.id) resetChoices()
+    component FileRow: ColumnLayout {
+        id: row
+        required property string category
+        required property string title
+        required property string filename
+        Layout.fillWidth: true
+        spacing: 4
+        Label {
+            Layout.fillWidth: true
+            text: row.title
+            wrapMode: Text.Wrap
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            FormButton {
+                objectName: row.category + "FileButton"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                text: row.filename || qsTr("Choose file…")
+                Accessible.name: row.title + " · " + text
+                onClicked: profileImport.chooseFile(row.category)
+            }
+            FormButton {
+                objectName: row.category + "ClearButton"
+                visible: !!row.filename
+                text: qsTr("Clear")
+                Accessible.name: text + " · " + row.title
+                onClicked: profileImport.clearFile(row.category)
+            }
+        }
+    }
+
     component FormButton: AbstractButton {
         id: action
         property bool primary: false
@@ -243,6 +386,11 @@ Dialog {
         }
         contentItem: Label {
             text: action.text
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+            maximumLineCount: 1
+            leftPadding: 6
+            rightPadding: 6
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             color: action.primary ? theme.accentForeground : theme.foreground
@@ -254,13 +402,17 @@ Dialog {
     footer: ColumnLayout {
         spacing: 6
         Label {
+            objectName: "importStatus"
             Layout.fillWidth: true
             Layout.leftMargin: 16
             Layout.rightMargin: 16
-            visible: !!view.complaint || profileImport.importing
-            color: theme.accent
+            visible: !!view.complaint || profileImport.importing || !!view.guide
+            color: view.complaint || profileImport.importing ? theme.accent : view.quiet
             wrapMode: Text.Wrap
-            text: view.complaint || qsTr("Confirm in the system dialog, then wait for the import to finish.")
+            text: view.complaint || (profileImport.importing
+                ? (view.sessions ? qsTr("Confirm with your administrator password, then wait for the import to finish.")
+                                 : qsTr("Confirm in the system dialog, then wait for the import to finish."))
+                : view.guide)
         }
         RowLayout {
             Layout.fillWidth: true
@@ -268,6 +420,7 @@ Dialog {
             spacing: 8
             Item { Layout.fillWidth: true }
             FormButton {
+                objectName: "importCancel"
                 text: view.complete ? qsTr("Done") : qsTr("Cancel")
                 enabled: !profileImport.importing
                 onClicked: view.close()
@@ -276,15 +429,17 @@ Dialog {
                 objectName: "importSubmit"
                 Layout.rightMargin: 14
                 primary: true
-                enabled: !profileImport.busy && (view.complete || !view.hasSource || view.canStart || profileImport.error === "Unknown source profile")
-                text: view.complete ? qsTr("Open") : (!view.hasSource || profileImport.error === "Unknown source profile") ? qsTr("Scan again") : qsTr("Import…")
+                enabled: !profileImport.busy && (view.complete || view.scanAgain || view.canStart)
+                text: view.complete ? qsTr("Open") : view.scanAgain ? qsTr("Scan again") : qsTr("Import…")
                 onClicked: {
                     if (view.complete) {
                         const id = profileImport.result.id
                         view.close()
                         backend.open(id)
-                    } else if (!view.hasSource || profileImport.error === "Unknown source profile") {
+                    } else if (view.scanAgain) {
                         profileImport.discover()
+                    } else if (view.files && view.canStart) {
+                        profileImport.startFiles(fileProfileName.text)
                     } else if (view.canStart) {
                         profileImport.start(sourceBox.currentIndex, nameInput.text.trim(), view.selected)
                     }

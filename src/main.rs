@@ -639,7 +639,7 @@ fn run() -> Result<()> {
         "chrome-settings" if args.len() == 2 => {
             app.new_space("", &args[1], StartPage::ChromeSettings)?;
         }
-        "import-sources" | "import-profile" => {
+        "import-sources" | "import-profile" | "import-files" => {
             return Err(Command::new("/usr/bin/python3")
                 .arg("-I")
                 .arg(app.runtime.join("profile-import.py"))
@@ -724,7 +724,7 @@ fn run() -> Result<()> {
         }
         _ => {
             println!(
-                "OmaSpaces · Google Chrome / Hyprland\nomaspaces [panel [--new|--settings]|settings|list|overview|summary|new [NAME [PROFILE_ID]]]\nomaspaces profile NAME|profile-default ID|profile-rename ID NAME|chrome-settings ID\nomaspaces import-sources|import-profile [ARGS...]\nomaspaces rename ID NAME\nomaspaces take|show|return|close|openWindow|pin|unpin ID\nomaspaces return-active|skill|nodejs|status|stop\nomaspaces graphics [auto|off]\nomaspaces run COMMAND [ARGS...]"
+                "OmaSpaces · Google Chrome / Hyprland\nomaspaces [panel [--new|--settings]|settings|list|overview|summary|new [NAME [PROFILE_ID]]]\nomaspaces profile NAME|profile-default ID|profile-rename ID NAME|chrome-settings ID\nomaspaces import-sources|import-profile [ARGS...]\nomaspaces import-files NAME BOOKMARKS_HTML HISTORY_JSON (pass \"\" to skip a file)\nomaspaces rename ID NAME\nomaspaces take|show|return|close|openWindow|pin|unpin ID\nomaspaces return-active|skill|nodejs|status|stop\nomaspaces graphics [auto|off]\nomaspaces run COMMAND [ARGS...]"
             );
             if !matches!(cmd, "--help" | "help" | "-h") {
                 return Err("Unknown command or invalid arguments".into());

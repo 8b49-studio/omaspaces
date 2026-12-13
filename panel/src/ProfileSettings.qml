@@ -168,7 +168,7 @@ Item {
                 visible: !profilesList.count
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
-                text: qsTr("Create your first profile or import one from another browser.")
+                text: qsTr("Create your first profile or import data into a new one.")
                 color: page.panel.quiet
                 font.pixelSize: Math.round(13 * page.panel.textScale)
             }
@@ -312,7 +312,7 @@ Item {
         Action {
             objectName: "importButton"
             Layout.fillWidth: true
-            text: qsTr("Import from another browser")
+            text: qsTr("Import data")
             key: "→"
             link: true
             enabled: page.ready

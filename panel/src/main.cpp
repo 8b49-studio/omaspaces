@@ -26,7 +26,7 @@ int main(int argc, char *argv[]) {
         QQuickWindow::setSceneGraphBackend(QStringLiteral("software"));
     QGuiApplication app(argc, argv);
     app.setApplicationName("omaspaces-panel");
-    app.setApplicationVersion("0.6.0");
+    app.setApplicationVersion("0.8.0");
 
     // Two launches can race before Hyprland sees the first window to focus.
     const auto session = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/omaspaces-panel";

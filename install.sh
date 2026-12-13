@@ -17,6 +17,9 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/omaspaces
 for tool in /usr/bin/python3 /usr/bin/pkcheck /usr/bin/pkaction; do
   [[ -x $tool ]] || { echo "Install Python and polkit before installing OmaSpaces." >&2; exit 1; }
 done
+command -v pkg-config >/dev/null || { echo "Install pkg-config before installing OmaSpaces." >&2; exit 1; }
+pkg-config --exists libsecret-1 || { echo "Install libsecret with its headers before installing OmaSpaces." >&2; exit 1; }
+command -v cc >/dev/null || { echo "Install a C compiler before installing OmaSpaces." >&2; exit 1; }
 ./setup.sh --check "$@"
 if $with_bar; then
   node --test plugin/tests/*.cjs
@@ -25,6 +28,13 @@ mkdir -p "$prefix/share" "$prefix/bin"
 work=$(mktemp -d "$prefix/share/.omaspaces-install.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 cargo test --locked
+# The keyring helper and its link-time wrapped test follow T3 Code's build flags.
+read -ra secret_flags < <(pkg-config --cflags --libs libsecret-1)
+cc -std=c11 -O2 -Wall -Wextra -Werror browser-secret.c -o "$work/omaspaces-browser-secret" "${secret_flags[@]}"
+cc -std=c11 -O2 -Wall -Wextra -Werror tests/browser-secret_test.c -o "$work/browser-secret-test" \
+  -Wl,--wrap=secret_service_search_sync -Wl,--wrap=secret_item_get_locked -Wl,--wrap=secret_item_get_secret \
+  "${secret_flags[@]}"
+"$work/browser-secret-test"
 /usr/bin/python3 -I -B tests/test_profile_import.py
 cargo build --release --locked
 cmake -S panel -B "$work/ui" -DCMAKE_BUILD_TYPE=Release
@@ -34,6 +44,7 @@ mkdir -p "$work/runtime/bin"
 ./build-runtime.sh "$work/runtime"
 ln -s "$prefix/bin/omaspaces" "$work/runtime/bin/ego-browser"
 install -m 644 profile-import.py "$work/runtime/profile-import.py"
+install -m 755 "$work/omaspaces-browser-secret" "$work/runtime/omaspaces-browser-secret"
 if [[ -e $runtime && ! -f $runtime/UPSTREAM ]]; then
   echo "Unknown previous runtime" >&2
   exit 1
@@ -54,9 +65,12 @@ if ! cmp -s "$policy" "/usr/share/polkit-1/actions/$policy"; then
   sudo /usr/bin/install -o root -g root -m 0644 "$policy" "/usr/share/polkit-1/actions/$policy"
 fi
 /usr/bin/pkaction --action-id org.omaspaces.import-data >/dev/null
+/usr/bin/pkaction --action-id org.omaspaces.import-session >/dev/null
 install -m 755 target/release/omaspaces "$prefix/bin/omaspaces.new"
 cmake --install "$work/ui" --prefix "$prefix"
 if $live; then
+  # The helper goes first: the new importer must never run without it.
+  mv -fT "$work/runtime/omaspaces-browser-secret" "$runtime/omaspaces-browser-secret"
   mv -fT "$work/runtime/profile-import.py" "$runtime/profile-import.py"
 else
   if [[ -e $runtime ]]; then mv "$runtime" "$work/old"; fi

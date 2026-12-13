@@ -15,4 +15,17 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="org.omaspaces.import-session">
+    <description>Import sign-in sessions from a local browser into a new OmaSpaces profile that agents can use</description>
+    <description xml:lang="pl">Importuj sesje logowania z lokalnej przeglądarki do nowego profilu OmaSpaces, z którego mogą korzystać agenci</description>
+    <description xml:lang="da">Importér loginsessioner fra en lokal browser til en ny OmaSpaces-profil, som agenter kan bruge</description>
+    <message>Let OmaSpaces agents use your sign-in sessions in a new profile</message>
+    <message xml:lang="pl">Pozwól agentom OmaSpaces używać Twoich sesji logowania w nowym profilu</message>
+    <message xml:lang="da">Lad OmaSpaces-agenter bruge dine loginsessioner i en ny profil</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
 </policyconfig>
