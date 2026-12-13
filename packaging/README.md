@@ -8,7 +8,7 @@ Install `base-devel`, Git, `namcap`, `bubblewrap` and the dependencies in [PKGBU
 
 ```bash
 ./packaging/release.sh
-out=dist/local/0.6.0
+out=dist/local/0.8.0
 ./packaging/verify.sh "$out"
 ./packaging/test-pacman.sh "$out"
 ```
@@ -20,7 +20,7 @@ The release script archives the current commit, builds `omaspaces` from source, 
 To install a trusted local build, choose one variant. This example installs the source build.
 
 ```bash
-sudo pacman -U "$out/packages/omaspaces-0.6.0-1-x86_64.pkg.tar.zst"
+sudo pacman -U "$out/packages/omaspaces-0.8.0-1-x86_64.pkg.tar.zst"
 omaspaces-setup --check --with-bar
 omaspaces-setup --with-bar
 ```
@@ -36,7 +36,7 @@ Run both setup commands as your desktop user. To remove the managed widget befor
 
 ## Preparing public releases
 
-1. Use the confirmed GitHub owner in `./packaging/release.sh --repo OWNER/omaspaces`. This generates files locally under `dist/OWNER/0.6.0`. It never pushes or uploads. Recheck `COMMIT` and rerun the pacman test against that directory.
-2. Tag that exact commit `v0.6.0` and attach both generated archives and `SHA256SUMS` to the matching GitHub release. The source recipe expects the attached archive. Check the checksums against the files downloaded from the public release.
+1. Use the confirmed GitHub owner in `./packaging/release.sh --repo OWNER/omaspaces`. This generates files locally under `dist/OWNER/0.8.0`. It never pushes or uploads. Recheck `COMMIT` and rerun the pacman test against that directory.
+2. Tag that exact commit `v0.8.0` and attach both generated archives and `SHA256SUMS` to the matching GitHub release. The source recipe expects the attached archive. Check the checksums against the files downloaded from the public release.
 3. For each recipe, use a fresh directory and an empty source cache. Review `PKGBUILD` and the maintainer identity, run `makepkg --verifysource`, then `makepkg --printsrcinfo | cmp .SRCINFO -`. Build and test with clean Arch dependencies before submission. The local build uses cached release files and cannot verify public URLs.
 4. Submit only `PKGBUILD` and `.SRCINFO` to the matching AUR Git repositories after verifying name availability and AUR account access. The `-bin` variant provides and conflicts with `omaspaces`. Keep binaries and source archives on the release page.

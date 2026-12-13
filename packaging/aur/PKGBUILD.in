@@ -7,11 +7,11 @@ arch=('x86_64')
 @URL@
 license=('MIT')
 depends=('bash' 'glibc' 'libgcc' 'libstdc++' 'google-chrome' 'hicolor-icon-theme' 'hyprland>=0.57' 'jq'
-         'libnotify' 'nodejs>=22' 'polkit' 'python' 'qt6-base' 'qt6-declarative' 'qt6-svg')
+         'libnotify' 'libsecret' 'nodejs>=22' 'polkit' 'python' 'qt6-base' 'qt6-declarative' 'qt6-svg')
 optdepends=('quickshell: Omarchy bar widget and window overview'
             'python-pillow: window icons under XWayland'
             'python-xlib: window icons under XWayland')
-makedepends=('cargo' 'cmake' 'npm')
+makedepends=('cargo' 'cmake' 'gcc' 'npm' 'pkgconf')
 checkdepends=('desktop-file-utils' 'lua' 'ttf-dejavu')
 _cairn=@CAIRN@
 source=("@RELEASE@omaspaces-$pkgver.tar.gz"
@@ -35,6 +35,9 @@ build() {
     cmake --build panel/build
     mkdir -p "$srcdir/runtime"
     ./build-runtime.sh --build "$srcdir/cairn-browser-$_cairn" "$srcdir/runtime"
+    # The keyring helper of the sign-in import, with the distribution's flags.
+    cc -std=c11 $CFLAGS $LDFLAGS -Wall -Wextra -Werror browser-secret.c -o omaspaces-browser-secret \
+        $(pkg-config --cflags --libs libsecret-1)
 }
 
 check() {
@@ -43,6 +46,11 @@ check() {
     QT_QUICK_BACKEND=software ctest --test-dir panel/build --output-on-failure --no-tests=error
     desktop-file-validate panel/share/omaspaces-panel.desktop
     python -I -B tests/test_profile_import.py
+    # The helper's keyring calls are replaced at link time, so the test needs no keyring.
+    cc -std=c11 $CFLAGS $LDFLAGS -Wall -Wextra -Werror tests/browser-secret_test.c -o "$srcdir/browser-secret-test" \
+        -Wl,--wrap=secret_service_search_sync -Wl,--wrap=secret_item_get_locked -Wl,--wrap=secret_item_get_secret \
+        $(pkg-config --cflags --libs libsecret-1)
+    "$srcdir/browser-secret-test"
     node --test plugin/tests/*.cjs
     lua plugin/tests/geometry.test.lua
     ./build-runtime.sh --check "$srcdir/cairn-browser-$_cairn"
@@ -61,6 +69,7 @@ package() {
     cp -a "$srcdir/runtime/out" "$runtime/"
     sed -i '1s|^#!/usr/bin/env node$|#!/usr/bin/node|' "$runtime/out/index.js"
     install -m644 profile-import.py "$srcdir/runtime/UPSTREAM" "$runtime/"
+    install -m755 omaspaces-browser-secret "$runtime/"
     install -m644 hypr-omaspaces.lua "$share/"
     install -m755 bar.sh "$share/"
     cp -a plugin/{*.qml,*.js,manifest.json,i18n} "$share/plugin/"

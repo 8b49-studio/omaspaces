@@ -27,6 +27,8 @@ for name in omaspaces omaspaces-bin; do
   test -s "$root/usr/share/polkit-1/actions/org.omaspaces.import-data.policy"
   test -s "$root/usr/share/omaspaces/skills/omaspaces/SKILL.md"
   test -s "$root/usr/share/omaspaces/plugin/manifest.json"
+  test -x "$root/usr/lib/omaspaces/omaspaces-browser-secret"
+  grep -q 'action id="org.omaspaces.import-session"' "$root/usr/share/polkit-1/actions/org.omaspaces.import-data.policy"
   desktop-file-validate "$root/usr/share/applications/omaspaces-panel.desktop"
   (
     export HOME="$work/home-$name" PATH="$root/usr/bin:/usr/bin"
@@ -37,6 +39,9 @@ for name in omaspaces omaspaces-bin; do
     omaspaces-setup --help
     omaspaces list | jq -e '(.spaces == [] and .profiles == [])'
     omaspaces import-sources | jq -e '. == []'
+    helper="$root/usr/lib/omaspaces/omaspaces-browser-secret"
+    status=0; "$helper" unsupported-browser || status=$?
+    [[ $status == 64 ]]  # Refused before the keyring is asked.
     omaspaces profile Example >/dev/null
     omaspaces list | jq -e '.defaultProfile == "example"'
     [[ $(omaspaces run which ego-browser) -ef $root/usr/bin/omaspaces ]]

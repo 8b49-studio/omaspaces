@@ -18,6 +18,7 @@ for name in omaspaces omaspaces-bin; do
       "${manager[@]}" -Qk "$1"
       test -x /tmp/root/usr/bin/omaspaces-setup
       test -x /tmp/root/usr/lib/omaspaces/bin/ego-browser
+      test -x /tmp/root/usr/lib/omaspaces/omaspaces-browser-secret
       "${manager[@]}" -R "$1"
       test ! -f /tmp/root/usr/bin/omaspaces
       test ! -e /tmp/root/usr/lib/omaspaces
