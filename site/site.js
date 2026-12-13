@@ -34,61 +34,77 @@ theme.onchange = () => {
 };
 applyTheme();
 
-const demo = {
-  code: {
-    en: ['Review the focus fix', 'The agent is checking a change in a background window. Open the Space to inspect the diff.', 'Check the highlighted lines. The agent will wait until you hand control back.'],
-    pl: ['Sprawdź poprawkę', 'Agent sprawdza zmianę w tle. Przejmij okno, żeby zobaczyć różnice w kodzie.', 'Przejrzyj wyróżnione linie. Agent poczeka, aż oddasz mu okno.']
+const tr = (en, pl) => root.lang === 'pl' ? pl : en;
+const take = { label: ['Take control', 'Przejmij'], icon: 'pointer', next: 'held' };
+const states = {
+  waiting: { title: ['Agent waiting', 'Agent czeka'], action: take },
+  working: { title: ['Agent working', 'Agent pracuje'], action: take },
+  held: {
+    title: ['You have control', 'Ty sterujesz'],
+    action: { label: ['Hand back', 'Oddaj agentowi'], icon: 'return', next: 'working' }
   },
-  train: {
-    en: ['Review the train booking', 'The agent paused for you to check the route. Try taking over this Space.', 'You have control. Check the Kyoto to Tokyo route, then let the agent continue.'],
-    pl: ['Sprawdź rezerwację', 'Agent czeka na sprawdzenie trasy. Przejmij to okno.', 'Teraz Ty sterujesz. Sprawdź trasę z Kioto do Tokio i oddaj okno agentowi.']
+  kept: {
+    title: ['Saved for you', 'Zachowane'],
+    action: { label: ['Show report', 'Pokaż raport'], icon: 'arrow', next: 'reading' }
   },
-  report: {
-    en: ['Read the weekly report', 'The agent finished and left the report open for you.', 'The report stays in your hands until you close it or an agent explicitly reclaims it.'],
-    pl: ['Przeczytaj raport tygodniowy', 'Agent zakończył zadanie i zostawił Ci otwarty raport.', 'Raport zostaje u Ciebie do zamknięcia okna albo ponownego przejęcia przez agenta.']
+  reading: {
+    title: ['Your report', 'Twój raport'],
+    action: { label: ['Overview', 'Przegląd'], icon: 'grid', next: 'kept' }
   }
 };
-let selected = spaces[1];
-const phase = {code: 0, train: 0, report: 0};
-const tr = (en, pl) => root.lang === 'pl' ? pl : en;
+const details = {
+  code: {
+    working: ['The agent is reviewing the change to window focus.', 'Agent sprawdza zmianę w kodzie okna.'],
+    held: ['Review the highlighted lines. The agent will wait.', 'Sprawdź wyróżnione linie kodu. Agent poczeka.']
+  },
+  train: {
+    waiting: ['Take control to check the train from Kyoto to Tokyo.', 'Przejmij kartę, żeby sprawdzić połączenie z Kioto do Tokio.'],
+    held: ['Check the 10:32 departure, then hand the tab back.', 'Sprawdź godzinę odjazdu i oddaj kartę agentowi.'],
+    working: ['The agent resumed the trip search in the same tab.', 'Agent znów szuka połączeń w tej samej karcie.']
+  },
+  report: {
+    kept: ['The agent finished and left the weekly report open.', 'Agent zakończył pracę i zostawił otwarty raport tygodniowy.'],
+    reading: ['The report stays open when you switch windows.', 'Raport pozostanie otwarty, gdy zmienisz okno.']
+  }
+};
+const desk = document.querySelector('.desk');
+let selected = document.querySelector('.space[aria-pressed=true]');
 
 function renderDemo() {
-  const id = selected.dataset.id;
-  const state = phase[id];
-  const report = id === 'report';
-  if (state === 1) windows.dataset.held = id;
+  const { id, state } = selected.dataset;
+  const { title, action } = states[state];
+  const expanded = state === 'held' || state === 'reading';
+  desk.dataset.state = state;
+  if (expanded) windows.dataset.held = id;
   else delete windows.dataset.held;
-  const [title, opening, held] = demo[id][root.lang];
   for (const space of spaces) {
-    const key = space.dataset.id;
-    const badge = space.querySelector('.status');
-    const stage = phase[key];
     space.setAttribute('aria-pressed', space === selected);
-    badge.textContent = stage === 0 ? badge.dataset[root.lang] : stage === 1 ?
-      tr('In your hands','U Ciebie') : tr('Agent working','Agent pracuje');
-    badge.classList.toggle('waiting', key === 'train' && !stage);
+    space.querySelector('.status').textContent = tr(...states[space.dataset.state].title);
   }
-  byId('task').textContent = state === 2 ? tr('Back with the agent','Okno wróciło do agenta') : title;
-  byId('detail').textContent = [opening, held, tr('The agent resumed in the same tab. Your desktop stays in focus.', 'Agent kontynuuje na tej samej karcie. Możesz wrócić do pracy.')][state];
-  step.querySelector('span').textContent = state === 0 ?
-    (report ? tr('Show report','Pokaż raport') : tr('Take over','Przejmij')) :
-    state === 1 && !report ? tr('Hand back','Oddaj agentowi') : tr('Reset demo','Powtórz demo');
+  byId('task').textContent = tr(...title);
+  byId('detail').textContent = tr(...details[id][state]);
+  desk.querySelector('.owner use').setAttribute('href', expanded || state === 'kept' ? '#person' : '#agent');
+  step.querySelector('span').textContent = tr(...action.label);
+  step.querySelector('use').setAttribute('href', '#' + action.icon);
 }
 spaces.forEach(space => {
   space.onclick = () => { selected = space; renderDemo(); };
 });
 step.onclick = () => {
-  const id = selected.dataset.id;
-  phase[id] = (phase[id] + 1) % (id === 'report' ? 2 : 3);
+  selected.dataset.state = states[selected.dataset.state].action.next;
   renderDemo();
+  if (selected.getBoundingClientRect().bottom > innerHeight) {
+    byId('demo').scrollIntoView();
+  }
 };
+
 function setLanguage(lang) {
   root.lang = lang;
   for (const el of labels) el.textContent = el.dataset[lang];
   for (const el of aria) el.ariaLabel = tr(el.dataset.labelEn, el.dataset.labelPl);
   language.querySelector('span').textContent = tr('PL','EN');
   language.ariaLabel = tr('Zmień język na polski','Switch to English');
-  document.title = tr('OmaSpaces — Chrome workspaces for AI agents on Omarchy', 'OmaSpaces — Okna Chrome dla agentów AI na Omarchy') + ' · 8b49.cc';
+  document.title = tr('OmaSpaces · Chrome workspaces for AI agents on Omarchy', 'OmaSpaces · Okna Chrome dla agentów AI na Omarchy') + ' · 8B49 Studio';
   renderDemo();
 }
 setLanguage((preference('lang') || navigator.language).startsWith('pl') ? 'pl' : 'en');

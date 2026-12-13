@@ -64,12 +64,12 @@ canvas { image-rendering: pixelated; object-fit: cover; object-position: 79% 50%
   background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb,var(--bg) 90%,transparent) 28%, color-mix(in srgb,var(--bg) 62%,transparent) 48%, transparent 66%),
               linear-gradient(var(--bg),transparent 25%, transparent 78%,var(--bg));
 }
-header, nav, .tools, .actions, .meta, .section-line, .bar, .caption, .handoff, footer, .terminal>div, .tabs { display:flex; align-items:center }
+header, nav, .tools, .actions, .meta, .section-line, .caption, .handoff, footer, .terminal>div, .tabs { display:flex; align-items:center }
 header { gap: 20px; min-height: 88px; font-size: .94rem; font-weight: 500 }
 .brand { font-size: 1.45rem; line-height: 1; letter-spacing: -.06em; font-weight: 700 }
-.maker,footer strong { font: bold .99rem var(--mono); letter-spacing: -.06em }
+.maker,footer .studio { font: bold .99rem var(--mono); letter-spacing: -.06em; white-space: nowrap }
 .maker { border-left: 1px solid var(--edge); padding-left: 20px }
-.maker span,footer strong span { color: var(--accent) }
+.maker span,footer .studio span { color: var(--accent) }
 nav { margin-left: auto; gap: clamp(18px,2.4vw,36px) }
 .tools { gap: 23px; margin-left: 16px }
 .tools button, .theme { min-height: 42px }
@@ -81,7 +81,7 @@ nav { margin-left: auto; gap: clamp(18px,2.4vw,36px) }
 .source, .secondary { border: 1px solid #ffffff47; background: #04101270; border-radius: 8px }
 .source { padding: .58rem 1rem; font-weight: 600 }
 .source:hover,.secondary:hover { border-color: var(--accent) }
-.pitch { padding-block: clamp(55px,5.7vw,100px) clamp(92px,8.2vw,150px) }
+.pitch { padding-block: clamp(32px,3.8vw,72px) 57px }
 .meta,.platform,.eyebrow,.note,.meta-links,.status,.terminal,code { font-family: var(--mono) }
 .meta { gap: 12px; color: var(--muted); font-size: .83rem }
 .meta b,.platform b { opacity: .56 }
@@ -91,7 +91,7 @@ h1 { margin: 25px 0 21px; font-size: clamp(3.35rem,5.43vw,5.35rem); line-height:
 h1 em { font-style: normal; color: var(--accent) }
 .pitch p { max-width: min(46%, 520px); text-wrap: pretty; font-size: clamp(1.05rem,1.35vw,1.27rem); color: color-mix(in srgb,var(--text) 88%,transparent); line-height: 1.52 }
 .actions { gap: 14px; margin-top: 30px }
-.button { font-size: 1rem; font-weight: 650; letter-spacing: -.025em; border-radius: 8px; min-height: 50px; padding: 0 23px; transition: background .16s, color .16s, transform .16s }
+.button { font-size: 1rem; font-weight: 650; letter-spacing: -.025em; text-align: center; border-radius: 8px; min-height: 50px; padding: 0 23px; transition: background .16s, color .16s, transform .16s }
 .button:hover { transform: translateY(-2px) }
 .button:active { transform: none }
 .button svg { stroke-width: 2.1 }
@@ -107,19 +107,44 @@ section { scroll-margin-top: 32px }
 .section-line button,.terminal button { font-size: .92rem; color: var(--muted); min-height: 40px }
 .section-line button:hover,.terminal button:hover { color:var(--accent) }
 .desk,.terminal,dialog { background: var(--surface); border-radius: 14px; overflow: hidden; border: 1px solid var(--edge) }
-.desk { box-shadow: 0 16px 70px #0003; background: linear-gradient(125deg,var(--surface), color-mix(in srgb,var(--surface) 30%,var(--bg))) }
-.bar { font: 550 .78rem var(--mono); color: color-mix(in srgb,var(--text) 88%,transparent); padding: 12px 20px; border-bottom: 1px solid var(--edge); justify-content: space-between; background: #0002 }
-.tray,.desktops { display: flex; align-items: center; width: 31%; gap: 10px; white-space: pre }
-.tray { justify-content: flex-end }
-.tray svg { width: 40px; height: 16px }
-.desktops i,.desktops b { color: var(--accent); font-style: normal }
-.desktops i { font-size: 1.25rem; line-height: .8 }
+.desk {
+  position: relative; isolation: isolate; overflow: clip; box-shadow: 0 16px 70px #0003;
+  background: linear-gradient(125deg,var(--surface), color-mix(in srgb,var(--surface) 30%,var(--bg)));
+  --signal: var(--accent);
+}
+.desk[data-state=waiting] { --signal: var(--warm) }
+.desk::before {
+  content: ""; pointer-events: none; position: absolute; z-index: -1; inset: 0 -45%;
+  background: radial-gradient(ellipse 32% 90% at 25% 0, var(--accent), transparent),
+              radial-gradient(ellipse 24% 115% at 56% 0, #5895ff, transparent),
+              radial-gradient(ellipse 25% 90% at 74% 0, var(--warm), transparent);
+  opacity: 0;
+}
+.desk[data-state=working]::before { opacity: .43 }
+@media (prefers-reduced-motion: no-preference) {
+  .desk::before { transition: opacity .45s }
+  .desk[data-state=working]::before { animation: flow 6s ease-in-out infinite alternate }
+  @keyframes flow {
+    from { transform: translateX(-22%) }
+    to { transform: translateX(22%) }
+  }
+}
+.handoff {
+  gap: 16px; padding: 17px clamp(18px,2.3vw,34px); border-bottom: 1px solid var(--edge);
+  background: linear-gradient(115deg,color-mix(in srgb,var(--signal) 9%,transparent), transparent 70%);
+}
+.owner {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%;
+  font-size: 1.24rem; color: var(--signal); background: color-mix(in srgb,var(--signal) 12%,var(--bg));
+}
+.handoff h3 { font-size: 1.15rem; line-height: 1.3; letter-spacing: -.03em }
+.handoff p { margin-top: 3px; font-size: .96rem; color: color-mix(in srgb,var(--text) 82%,transparent); text-wrap: pretty }
+.handoff .button { margin-left: auto; flex: none; min-height: 45px; min-width: 185px; font-size: .95rem; transform: none }
 .windows { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(16px,2vw,32px); padding: clamp(18px,2.3vw,34px) }
 .space { display: block; min-width: 0; text-align: left; container-type: inline-size; border-radius: 8px }
 .window { display: block; position: relative; border-radius: 7px; aspect-ratio: 1.85; overflow: hidden; box-shadow: 0 0 0 1px #ffffff28; transition: box-shadow .15s, transform .15s }
 .space:hover .window { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--muted) }
-.space[aria-pressed=true] .window { box-shadow: 0 0 0 2px var(--bg),0 0 0 4px var(--accent) }
-.space[aria-pressed=true]:has(.waiting) .window { box-shadow: 0 0 0 2px var(--bg),0 0 0 4px var(--warm) }
+.space[aria-pressed=true] .window { box-shadow: 0 0 0 2px var(--bg),0 0 0 4px var(--signal) }
 .chrome { height: 7.5cqw; background: #1d2b2f; color: #bbcccc; font: 2.5cqw var(--mono); display: flex; align-items: center; gap: 9cqw; padding-inline: 3.2cqw }
 .chrome i { height: 1.85cqw; width: 1.85cqw; border-radius: 50%; background: #9ab2af; box-shadow: 3cqw 0 #72878c,6cqw 0 #485e61 }
 .mock { display: block; padding: 5cqw 7cqw; font-size: 3.5cqw }
@@ -127,7 +152,7 @@ section { scroll-margin-top: 32px }
 .git { background: #111a23; color: #eef5ff }
 .git strong svg { color: #8de4bb; width: 5cqw }
 .git small { font-weight: 400; color: #a0adbf }
-.git .mock span { display:block; font: 3cqw/1.9 var(--mono); padding: 0 3cqw }
+.git .mock>span { display:block; font: 3cqw/1.9 var(--mono); padding: 0 3cqw }
 .files { margin-top: 3.5cqw; color: #b5c5d2; background: #24303f; border-radius: 1.3cqw 1.3cqw 0 0 }
 .del { color: #f6948d; background: #381f2b }
 .add { color: #9fedd3; background: #103634 }
@@ -145,21 +170,16 @@ section { scroll-margin-top: 32px }
 .stats strong { font-size: 6.7cqw }
 .stats small { color: #aef1bd; font: 3cqw var(--mono) }
 .stats .mock>svg { width: 100%; height: 18cqw; margin-top: 2cqw }
-.caption { gap: 5px; justify-content: space-between; font-weight: 550; margin-top: 16px; font-size: .95rem; line-height: 1.28 }
+.caption { flex-wrap: wrap; gap: 5px; justify-content: space-between; font-weight: 550; margin-top: 16px; font-size: .95rem; line-height: 1.28 }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: .73rem; font-weight: 400; color: var(--accent) }
-.status.waiting { color: var(--warm) }
-.status.done { color: var(--muted) }
+.space[data-state=waiting] .status { color: var(--warm) }
+.space[data-state=kept] .status { color: var(--muted) }
 .windows[data-held] { align-items: center }
 .windows[data-held=code] { grid-template-columns: 2fr 1fr 1fr }
 .windows[data-held=train] { grid-template-columns: 1fr 2fr 1fr }
 .windows[data-held=report] { grid-template-columns: 1fr 1fr 2fr }
-.windows[data-held] .caption { flex-wrap: wrap }
 .windows[data-held] .space[aria-pressed=false] .window { opacity: .58 }
-.handoff { padding: 22px clamp(18px,2.3vw,34px); justify-content: space-between; background: #0002; border-top: 1px solid var(--edge); gap: 22px }
-.handoff h3 { font-size: 1.24rem; letter-spacing: -.03em }
-.handoff p,.info p { color: var(--muted) }
-.handoff p { margin-top: 3px; font-size: .98rem; text-wrap: pretty }
-.handoff .button { flex: none; min-height: 45px; font-size: .95rem }
+.info p { color: var(--muted) }
 .note, .info .note { color: var(--muted); font-size: .79rem; line-height: 1.65; margin: 16px 0 }
 #demo .note { text-align: center; text-wrap: balance }
 .info { display: grid; grid-template-columns: 2fr 3fr; gap: 8%; padding-block: clamp(64px,7vw,106px); border-top: 1px solid var(--edge) }
@@ -185,8 +205,7 @@ details a { display:inline-block; margin-bottom: 20px }
 .requirements summary { font-size: 1rem; padding-block: 12px }
 footer { padding: 32px 0 48px; border-top: 1px solid var(--edge); gap: 12px; font-size: .92rem; color: var(--muted) }
 footer .brand { margin-right: auto; font-size: 1.22rem; color: var(--text) }
-footer strong { color: var(--text); margin-right: auto }
-footer>a:last-child { padding-left: 12px }
+footer .studio { color: var(--text); margin-right: auto }
 dialog { width: min(1140px,94%); max-height: 94dvh; padding: 18px 22px 24px; overflow-y: auto; color: var(--text) }
 dialog::backdrop { background: #020709de }
 dialog form button { width: 40px }
@@ -226,10 +245,10 @@ dialog img:not([hidden]) { display: block; width: auto; max-width: 100%; height:
   .theme { width: 38px }
   .theme svg,.theme-name,.source { display: none }
   .swatch { width: 19px; height: 19px }
-  .hero { padding-bottom: clamp(252px,61vw,378px) }
+  .hero { padding-bottom: clamp(195px,51vw,335px) }
   .hero::after { background: linear-gradient(var(--bg) 0%,var(--bg) 48%,transparent 70%,transparent 84%,var(--bg)) }
-  canvas { height: clamp(334px,85vw,540px); inset: auto 0 0; object-position: 85% 50% }
-  .pitch { padding: 42px 0 0 }
+  canvas { height: clamp(266px,68vw,440px); inset: auto 0 0; object-position: 85% 50% }
+  .pitch { padding: 26px 0 0 }
   h1 { font-size: clamp(2.35rem,9.7vw,4rem); margin: 18px 0 }
   .pitch p { max-width: 500px; font-size: 1.025rem }
   .meta,.platform { font-size: .74rem }
@@ -238,8 +257,11 @@ dialog img:not([hidden]) { display: block; width: auto; max-width: 100%; height:
   .windows { gap: 12px; padding: 19px 16px }
   .caption { font-size: .84rem; margin-top: 11px }
   .status { font-size: .7rem; gap: 4px }
-  .handoff { align-items: flex-start; flex-direction: column; gap: 14px; padding: 18px }
-  .handoff p { font-size: .93rem }
+  .handoff { gap: 12px; padding: 16px }
+  .handoff h3 { font-size: 1.02rem }
+  .handoff p { font-size: .88rem }
+  .owner { display: none }
+  .handoff .button { min-width: 0; font-size: .89rem; padding-inline: 13px }
   .info { display: block; padding-block: 55px }
   .info>div + div { margin-top: 30px }
   #install { margin-top: 54px }
@@ -252,11 +274,15 @@ dialog img:not([hidden]) { display: block; width: auto; max-width: 100%; height:
   footer>span { display: none }
 }
 @media (max-width: 520px) {
+  header { gap: 9px }
+  .maker { font-size: .77rem; padding-left: 9px }
+  .tools { gap: 6px }
   .section-line h2 { font-size: .93rem; gap: 6px }
   .section-line button { font-size: .8rem; gap: 4px }
-  .bar { font-size: .68rem; padding: 12px }
-  .tray,.desktops { gap: 4px }
-  .tray svg { width: 29px }
+  .handoff { display: grid; gap: 6px 10px; grid-template-columns: 1fr auto; padding: 12px 14px }
+  .handoff [role=status] { display: contents }
+  .handoff p { grid-column: 1/-1; margin: 0; min-height: 3.1em }
+  .handoff .button { grid-area: 1/2; font-size: .86rem; padding-inline: 11px }
   .windows { grid-template-columns: 1fr; padding: 12px; gap: 3px }
   .space { display: flex; align-items: center; justify-content: flex-start; gap: 14px; padding: 10px; width: 100% }
   .space[aria-pressed=true] { background: #ffffff0b }
@@ -271,18 +297,25 @@ dialog img:not([hidden]) { display: block; width: auto; max-width: 100%; height:
   .windows[data-held] .space[aria-pressed=true] .window { width: 100% }
   .windows[data-held] .space[aria-pressed=false] .window { display: none }
   .windows[data-held] .space[aria-pressed=false] { padding: 4px }
-  .handoff .button { width: 100% }
   .actions .button { padding-inline: 12px; font-size: .88rem }
   .platform { font-size: .7rem }
 }
 @media (max-width: 380px) {
   .brand { font-size: 1.08rem }
-  .maker { font-size: .8rem; padding-left: 7px }
-  header,.tools { gap: 6px }
+  .maker { font-size: .75rem; padding-left: 7px }
+  .handoff .button svg { display: none }
+  header { gap: 6px }
   .actions .button { font-size: .82rem; padding-inline: 9px }
-  .actions .secondary svg,.section-line h2 svg { display: none }
+  .actions svg,.section-line h2 svg { display: none }
   .caption { font-size: .83rem }
   .platform { word-spacing: 0 }
+}
+@media (max-width: 353px) {
+  .maker { display: none }
+  .actions { gap: 6px }
+  .actions .button { padding-inline: 8px }
+  footer { gap: 9px; font-size: .79rem }
+  footer .studio { font-size: .85rem }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto }
