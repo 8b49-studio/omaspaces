@@ -89,3 +89,11 @@ Run `ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium` for a stock control 
 Run `OMASPACES_PROFILE=trial omaspaces-chromium tasks` to print saved labels and the human ownership flag as JSON. This works while the browser is closed. An unused profile returns an empty list without creating any files. The command reads the selected downstream profile only. The CEF preview uses a separate task store.
 
 The [Rust controller](tasks.rs) currently runs in the Chromium integration probe. Ordinary browsing does not create task records. Use `python3 tests/chromium_tasks.py` after building the launcher to test malformed records and measure listing overhead. See [restart results](../docs/CHROMIUM.md#saved-task-recovery) for the scope of the browser test.
+
+### Omarchy start page
+
+Run `omaspaces-chromium start` or use **Open OmaSpaces start page** in the desktop actions. The Rust launcher uses the current Omarchy palette to render the existing pixel landscape and search box. It writes the page to the selected profile's directory under `$XDG_STATE_HOME/omaspaces-chromium` and skips unchanged writes. Reopen it after changing themes. This is an explicit start action. Native Ctrl+T, the default search provider and the browser's startup preferences stay unchanged. The page itself uses DuckDuckGo.
+
+To inspect the same page in a stock browser, `omaspaces-chromium start-page` prints a standalone HTML document to stdout. The stock browser supplies its own toolbar and tabs. A stock preview cannot validate downstream toolbar colors or the patched Settings UI.
+
+The control test runs the real launcher with a temporary Chromium test executable and disposable state. It checks palette application, the canvas and search controls at three viewport sizes and scale factors, direct navigation and Unicode search against a loopback fixture. Run `OMA_CHROMIUM_BIN=/usr/lib/chromium/chromium python3 tests/chromium_start.py` after building the launcher.

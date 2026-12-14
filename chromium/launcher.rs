@@ -5,24 +5,26 @@ mod inventory;
 mod transfer;
 use std::{env, fs, io, os::unix::process::CommandExt, path::PathBuf, process::Command};
 
+fn color<'a>(input: &'a str, name: &str) -> Option<&'a str> {
+    input.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        if key.trim() != name {
+            return None;
+        }
+        let value = value
+            .trim()
+            .trim_start_matches(['"', '\''])
+            .strip_prefix('#')?
+            .get(..6)?;
+        value
+            .bytes()
+            .all(|c| c.is_ascii_hexdigit())
+            .then_some(value)
+    })
+}
+
 fn palette(input: &str) -> Option<String> {
-    let get = |name| {
-        input.lines().find_map(|line| {
-            let (key, value) = line.split_once('=')?;
-            if key.trim() != name {
-                return None;
-            }
-            let value = value
-                .trim()
-                .trim_start_matches(['"', '\''])
-                .strip_prefix('#')?
-                .get(..6)?;
-            value
-                .bytes()
-                .all(|c| c.is_ascii_hexdigit())
-                .then_some(value)
-        })
-    };
+    let get = |name| color(input, name);
     let bg = get("background")?;
     let fg = get("foreground")?;
     Some(
@@ -34,6 +36,30 @@ fn palette(input: &str) -> Option<String> {
             get("accent").unwrap_or(fg),
         ]
         .concat(),
+    )
+}
+
+fn start_page(source: &str) -> String {
+    let colors = [
+        ("background", "111c18"),
+        ("lighter_background", "23372b"),
+        ("foreground", "c1c497"),
+        ("accent", "509475"),
+        ("bright_cyan", "8cd3cb"),
+        ("bright_foreground", "f7e8b2"),
+    ]
+    .map(|(key, default)| format!("#{}", color(source, key).unwrap_or(default)));
+    let script = include_str!("../src/engine/start.js")
+        .replace("PALETTE", &serde_json::json!(colors).to_string())
+        .replace(
+            "SEARCH_ENGINE",
+            r#"["DuckDuckGo","https://duckduckgo.com/?q="]"#,
+        );
+    let html = include_str!("../src/engine/start.html");
+    let icon = include_str!("omaspaces-chromium.svg").replace('#', "%23");
+    format!(
+        r#"<!doctype html><html lang="en"><meta charset="utf-8"><title>OmaSpaces</title>
+<link rel="icon" href='data:image/svg+xml,{icon}'><body>{html}<script>{script}</script></body></html>"#
     )
 }
 
@@ -62,9 +88,9 @@ fn main() -> io::Result<()> {
             "--user-data-dir={}",
             config.join("omaspaces-chromium").join(&name).display()
         ));
-    if let Ok(source) = fs::read_to_string(state.join("omarchy/current/theme/colors.toml"))
-        && let Some(colors) = palette(&source)
-    {
+    let source =
+        fs::read_to_string(state.join("omarchy/current/theme/colors.toml")).unwrap_or_default();
+    if let Some(colors) = palette(&source) {
         cmd.arg(format!("--omaspaces-palette={colors}"));
     }
     match args.next().as_deref() {
@@ -82,6 +108,23 @@ fn main() -> io::Result<()> {
                 return Err(io::Error::other("expected export-history DIR OUTPUT"));
             }
             return history::export(&profile, &output);
+        }
+        Some("start-page") => {
+            if args.next().is_some() {
+                return Err(io::Error::other("expected start-page"));
+            }
+            print!("{}", start_page(&source));
+            return Ok(());
+        }
+        Some("start") => {
+            let folder = state.join("omaspaces-chromium").join(&name);
+            fs::create_dir_all(&folder)?;
+            let page = folder.join("start.html");
+            let html = start_page(&source);
+            if fs::read_to_string(&page).as_deref().ok() != Some(&html) {
+                fs::write(&page, html)?;
+            }
+            cmd.arg(page);
         }
         Some("tasks") => {
             if args.next().is_some() {
@@ -167,7 +210,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected profiles, tasks, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected start, start-page, profiles, tasks, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }

@@ -17,6 +17,7 @@ cargo build --manifest-path chromium/Cargo.toml --release --locked
 if [[ $# == 0 ]]; then
   install -m755 chromium/target/release/omaspaces-chromium "$(dirname "$OMA_CHROMIUM_BIN")/omaspaces-chromium"
 fi
+timeout 30 python3 tests/chromium_start.py
 timeout 30 python3 tests/chromium_settings.py
 python3 tests/chromium_transfer.py
 timeout 30 python3 tests/chromium_history.py
