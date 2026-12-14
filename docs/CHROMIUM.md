@@ -41,7 +41,19 @@ CHROMIUM_PROBE=1 ROUNDS=30 tests/headless.sh
 
 ## Chrome migration and extension compatibility
 
-Target the full browser build. The CEF preview does not have a migration wizard. Treat import as a one-time transfer to an independent local profile. Keep the source intact and avoid sharing a live user-data directory.
+Target the full browser build. The CEF preview does not have a migration wizard.
+
+### Profile transfer
+
+Follow Ego Lite's profile settings. Offer **Import from another browser** and **Export your data** on each profile. Each transfer runs on request and leaves the source intact. Keep each profile in its own directory. Never share a live data directory between browsers.
+
+In the Omarchy trial, BrowserOS Neo's first-run flow did not complete the Chrome import. Running **Import bookmarks and settings** from Settings produced a success message for bookmarks and settings. That message did not verify passwords or signed-in sessions.
+
+For OmaSpaces, show the selected profile, let the user open its folder or copy its path, and list bookmarks, passwords, history, autofill, cookies, extensions, passkeys and web apps. Show counts where available. Distinguish categories that support file export from those that only offer folder access or are unavailable. Let users select supported categories and report transferred, skipped and failed items separately.
+
+Use the platform's supported password transfer flow. Explain when OS encryption or device binding prevents reuse of passwords, cookies or passkeys. Opening a profile folder alone does not establish that a session can move to another machine.
+
+Test with two isolated profiles and synthetic data. Skip or interrupt onboarding, then import from Settings. Export selected categories and import them into a fresh profile. After restart, compare the actual items with the selection, check that excluded data stayed out and repeat the import to detect duplicates.
 
 ### Implementations worth studying
 

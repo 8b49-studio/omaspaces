@@ -4,6 +4,8 @@ OmaSpaces is an experimental browser for Omarchy. Open a regular tab, let a scri
 
 This preview supports one running window per named profile, multiple labeled pages per task, optional recovery after restart and local scripts. Use synthetic data. The [project plan](docs/PLAN.md) tracks what remains before daily use. The [engine decision](docs/ENGINES.md) explains why this build uses CEF.
 
+The [product plan](docs/PLAN.md#product-direction) follows Ego Lite for profiles and agent workflows and BrowserOS Neo for vertical tabs. Profile import and export are planned for the full browser. The CEF preview supports neither operation.
+
 ## Run on Arch with Hyprland
 
 Use x86_64 Arch with Rust, the matching system `cef` 158.0.7 package, Python 3 and desktop-file-utils. Use Node 22 or later for scripting. Build from the repository root.

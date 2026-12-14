@@ -4,6 +4,14 @@ For daily browser use, see the [full Chromium feasibility study](CHROMIUM.md). T
 
 The user should browse normally, see which tab an agent controls, take over for an interaction and return the same document without losing progress. Keep the desktop window native on Wayland. Use a single warm engine for tasks on the same profile. No companion Chrome surface is part of the design.
 
+## Product direction
+
+Ego Lite remains the primary reference for profile isolation, Spaces, agent handoff and browser settings. Keep the desktop integration native to Omarchy. Use BrowserOS Neo as a reference for vertical tabs, especially how the sidebar works alongside the page in a narrow window.
+
+* **Profiles.** Make the active profile visible when choosing a Space or starting a task. Keep browsing data and settings separate across profiles. Support [selective import and export](CHROMIUM.md#profile-transfer) from Settings even after first launch. Google Sync is out of scope.
+* **Agent settings.** Group controls for activity effects, cursor visibility, idle cursor motion and the running task indicator in browser settings. Keep task ownership visible with animations off. Give on-device AI a separate setting.
+* **Vertical tabs.** Check that users can identify the active tab and the tab under agent control, switch tabs and collapse the sidebar without losing their place. Keep the existing horizontal layout available.
+
 ## Available now
 
 The preview opens a regular browser window with navigation, keyboard and toolbar tab switching and a profile per process. A script creates a separate task tab and can use it again from another command. The toolbar indicates ownership and lets a person take or return control. The [test record](RESULTS.md) covers synthetic pages, clean restarts, renderer recovery and input timing.
@@ -31,4 +39,4 @@ The numbers below are proposed targets. Run release builds on the same host, wit
 4. **M4. Keep switching fast.** Measure 1, 8 and 32 open tabs with one active task, then four concurrent tasks. Sample the full browser process tree's proportional memory, CPU time, process count and GPU memory after 60 seconds idle and during a fixed workload. Capture switch-to-first-frame p95 under 100 ms for warm tabs. After closing 31 tabs, target memory within 20% of the single-tab baseline after one minute. Compare stacked views with suspending idle tabs. Preserve the active task's viewport and avoid waking all tabs.
 5. **M5. Ship a usable desktop package.** Add single-instance URL forwarding, downloads, popup handling, restore UX and keyboard navigation. Test a clean Arch install, upgrade, rollback and removal without touching profiles or default browser settings. Validate third-party notices and reproducible packages. Run the same script contract on each supported host with an explicitly chosen profile. Keep the release decision separate from this preview.
 
-Out of scope for this iteration are changes to existing system protections, profile imports and any claim of full Ego or Chrome compatibility.
+The CEF preview milestones exclude profile import and export, changes to existing system protections and any claim of full Ego or Chrome compatibility.
