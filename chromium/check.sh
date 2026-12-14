@@ -20,6 +20,7 @@ fi
 timeout 30 python3 tests/chromium_start.py
 timeout 30 python3 tests/chromium_settings.py
 python3 tests/chromium_transfer.py
+python3 tests/chromium_sessions.py
 timeout 30 python3 tests/chromium_history.py
 python3 tests/chromium_extensions.py
 python3 tests/chromium_dev.py

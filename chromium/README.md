@@ -129,7 +129,7 @@ JS
 
 In the first terminal, type `list` to see current IDs. Use `return 1` with the actual ID to switch back to the initial tab and let the script continue. Use `quit` for a clean browser shutdown. After restart use `show 1` with the current ID to reopen a pending handoff before returning it. Reattach a detached task from a new script with `reattachTaskSpace(id)`. The original JavaScript process and its call stack do not resume after browser exit.
 
-The [launcher check](../tests/chromium_controller.py) runs two browser sessions and five client processes on private Wayland. It exercises trusted input, batch reads, explicit return, a pending handoff across restart, duplicate controller rejection and socket cleanup. Run `ROUNDS=1 chromium/check.sh /usr/lib/chromium/chromium` for stock Chromium or omit the path to exercise the local build. The check scripts the terminal commands. Native panel controls remain pending.
+The [launcher check](../tests/chromium_controller.py) runs three browser sessions, five JS clients and native task commands on private Wayland. It exercises trusted input, batch reads, explicit return, a pending handoff across restart, duplicate controller rejection and socket cleanup. Run `ROUNDS=1 chromium/check.sh /usr/lib/chromium/chromium` for stock Chromium or omit the path to exercise the local build. The check scripts the terminal commands. Native panel controls remain pending.
 
 ### Native task commands
 
@@ -156,3 +156,16 @@ omaspaces-chromium task wait "$id" 300000
 | `finish ID [KEEP...]` | Retain only the given labels. Omitting all labels removes the task |
 
 Only the controller terminal accepts `return ID`. The foreground launcher signals waiting clients after the user returns that task. Other tasks keep waiting. A timeout ends the wait and leaves ownership unchanged. The JS client uses the same event path for `waitForControl()` in this launcher. The CEF preview retains its polling behavior.
+
+### Selective tab import
+
+Use a closed source profile directory containing `Sessions/`. Run `omaspaces-chromium inspect-tabs DIR` to print the saved web URLs and selection tokens in window and tab order. This offline operation does not start Chromium. With a foreground controller running on a separate destination profile, pass the desired tokens in order.
+
+```sh
+export OMASPACES_PROFILE=trial
+omaspaces-chromium task import-tabs Reading "$source_profile" "$token_a" "$token_b"
+```
+
+The result is a task ID. Its labels start at `p1`. Repeated addresses are collapsed. Listing the group or restarting the controller leaves pages unloaded. Use `task snapshot ID p1` to read one page in the background or `task handoff ID p1` to bring it to the foreground. After restart use `task list` and `task attach ID` first.
+
+The client reads the newest numeric `Session_*` file again when you submit the selection. It rejects missing or changed tokens before creating any task. Repeating the same import under the same name returns the existing ID without changing ownership or attachment. A conflicting selection requires a new name. See [format coverage and results](../docs/CHROMIUM.md#saved-tab-selection).

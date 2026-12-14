@@ -157,16 +157,43 @@ impl Agent {
     ) -> Result<Value, String> {
         let send: &mut Transport = &mut |m, p, s| pipe.send(m, p, s);
         let op = msg["op"].as_str().ok_or("Missing operation")?;
-        if op == "create" {
+        if matches!(op, "create" | "importTabs") {
             let name = msg["name"]
                 .as_str()
                 .filter(|n| !n.trim().is_empty())
                 .ok_or("Missing task name")?;
+            let pages = if op == "importTabs" {
+                let urls = msg["urls"]
+                    .as_array()
+                    .filter(|v| !v.is_empty())
+                    .ok_or("Missing tab URLs")?;
+                let mut pages = BTreeMap::new();
+                for (i, url) in urls.iter().enumerate() {
+                    let url = url
+                        .as_str()
+                        .filter(|u| checkpoints::web(u))
+                        .ok_or("Invalid tab URL")?;
+                    pages.insert(format!("p{}", i + 1), url.to_owned());
+                }
+                let mut existing = self
+                    .spaces
+                    .iter()
+                    .filter(|(_, space)| space.data.name == name);
+                if let Some((id, space)) = existing.next() {
+                    if existing.next().is_none() && space.durable && space.data.pages == pages {
+                        return Ok(json!(id));
+                    }
+                    return Err("Task name already in use".into());
+                }
+                pages
+            } else {
+                BTreeMap::from([("p1".into(), "about:blank".into())])
+            };
             self.next += 1;
-            let durable = msg["durable"] == true;
+            let durable = op == "importTabs" || msg["durable"] == true;
             let data = SavedSpace {
                 name: name.into(),
-                pages: BTreeMap::from([("p1".into(), "about:blank".into())]),
+                pages,
                 manual: None,
             };
             if durable {

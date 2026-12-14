@@ -201,3 +201,18 @@ The [native command client](../chromium/client.rs) skips palette loading, browse
 | Node script with task lookup and snapshot | 27.8980 | 31.598 |
 
 Run `OMA_CLI_ROUNDS=30 ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium` for the control. Omit the browser argument for the downstream build. The [test](../tests/chromium_cli.py) records microseconds. The table uses nearest-rank p95.
+
+### Saved tab selection
+
+[Launcher commands](../chromium/README.md#selective-tab-import) support the latest saved session in a closed source profile. The [reader](../chromium/session.rs) follows the SNSS v3 framing, initial state marker, window membership, tab positions, navigation updates, selected entry, pruning and closure records in Chromium 159.0.8154.58 under `components/sessions/core`. Only the selected HTTP or HTTPS address of each regular-window tab is eligible. Missing selected entries are skipped. The reader rejects unsupported versions including encrypted v5, incomplete framing and obsolete pruning records. It never falls back to an older file on a failed read.
+
+The destination is a durable task with lazy pages. Reopening a URL performs a new navigation. This does not transfer site storage, form state, login state, tab groups, pinned status or the original window layout. The native Settings selection UI and Google Chrome compatibility still need separate tests.
+
+The [controller check](../tests/chromium_controller.py) used a real session written by stock Chromium on private Wayland. The source contained three open web pages plus closed tabs and a blank page. The preview identified the three current URLs. A stale selection failed without creating a task. Repeated selection produced two unique pages. The local server received zero requests on import and one for the requested page. After another browser restart, reimport returned the detached task, attachment made no requests and reading its second page requested only that URL. The source files stayed byte-identical.
+
+[30 samples per size](chromium-session-preview.jsonl) cover the standalone launcher process through JSON output. The [synthetic test](../tests/chromium_sessions.py) uses five navigation records per tab. The browser build ran concurrently. These measure preview cost only.
+
+| Saved tabs | Median ms | p95 ms |
+| ---: | ---: | ---: |
+| 8 | 0.8945 | 1.247 |
+| 1,000 | 2.9445 | 3.705 |

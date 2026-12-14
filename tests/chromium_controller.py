@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 
-def check_controller(origin):
+def check_controller(origin, requests):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         launcher = root / "omaspaces-chromium"
@@ -27,7 +27,11 @@ def check_controller(origin):
             print(line, file=browser.stdin, flush=True)
             return json.loads(browser.stdout.readline())
 
-        for fresh in (True, False):
+        def task(*args):
+            return json.loads(subprocess.check_output([launcher, "task", *args], env=env, timeout=10))
+
+        for stage in ("fresh", "resume", "imported"):
+            requests.clear()
             with subprocess.Popen([launcher, "agent"], env=env, text=True,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE) as browser:
                 try:
@@ -35,7 +39,7 @@ def check_controller(origin):
                     assert socket.is_socket()
                     duplicate = subprocess.run([launcher, "agent"], env=env, capture_output=True, timeout=3)
                     assert duplicate.returncode and b"already running" in duplicate.stderr
-                    if fresh:
+                    if stage == "fresh":
                         with subprocess.Popen([launcher, "nodejs"], env=env, text=True,
                                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as first:
                             first.stdin.write(Path("tests/chromium_agent.mjs").read_text())
@@ -53,7 +57,7 @@ await pending.waitForControl({timeout:5000})
                             assert first.wait(timeout=8) == 0
                         client("second")
                         client("save")
-                    else:
+                    elif stage == "resume":
                         client("resume")
                         assert command("show 2") is True
                         assert command("return 2") is True
@@ -61,11 +65,47 @@ await pending.waitForControl({timeout:5000})
                         from chromium_cli import check_cli
                         check_cli(launcher, env, command)
                         assert command("list") == []
+
+                        requests.clear()
+                        tokens = [preview[i]["token"] for i in (1, 0, 1)]
+                        args = ["import-tabs", "Selected", source, *tokens]
+                        stale = subprocess.run([launcher, "task", *args, "stale"], env=env,
+                                               capture_output=True, timeout=5)
+                        assert stale.returncode and b"selection changed" in stale.stderr
+                        assert command("list") == []
+                        key = str(task(*args))
+                        assert key == str(task(*args))
+                        assert task("pages", key) == ["p1", "p2"]
+                        assert len(command("list")) == 1 and not requests
+                        assert task("snapshot", key, "p1") == "notes|hidden"
+                        assert requests == ["/saved/notes"], requests
+                    else:
+                        saved, = command("list")
+                        assert saved["name"] == "Selected" and not saved["attached"]
+                        key = str(saved["spaceId"])
+                        assert key == str(task(*args))
+                        assert not command("list")[0]["attached"]
+                        assert task("attach", key)
+                        assert not requests
+                        assert task("snapshot", key, "p2") == "first|hidden"
+                        assert requests == ["/saved/first"], requests
+                        assert task("finish", key)
+                        assert {f: f.read_bytes() for f in (source / "Sessions").iterdir()} == original
+                        print("Session preview, selection, deduplication and lazy restore OK", flush=True)
                 finally:
                     if browser.poll() is None:
                         print("quit", file=browser.stdin, flush=True)
                         browser.wait(timeout=12)
             assert browser.returncode == 0 and not socket.exists()
+            if stage == "fresh":
+                source = root / "source"
+                shutil.copytree(root / "config/omaspaces-chromium/controller-test/Default/Sessions",
+                                source / "Sessions")
+                original = {f: f.read_bytes() for f in (source / "Sessions").iterdir()}
+                preview = json.loads(subprocess.check_output([launcher, "inspect-tabs", source], env=env))
+                assert [t["url"] for t in preview] == [
+                    origin + "/saved/" + name for name in ("first", "notes", "manual")
+                ], preview
             rows = json.loads(subprocess.check_output([launcher, "tasks"], env=env))
-            assert len(rows) == (2 if fresh else 0)
-        print("Launcher agent passed two launches and five JS clients plus native task commands", flush=True)
+            assert len(rows) == {"fresh": 2, "resume": 1, "imported": 0}[stage]
+        print("Launcher agent passed three launches and five JS clients plus native task commands", flush=True)

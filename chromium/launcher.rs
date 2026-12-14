@@ -10,6 +10,7 @@ static WINDOW_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLo
 mod checkpoints;
 mod history;
 mod inventory;
+mod session;
 mod transfer;
 use std::{env, fs, io, os::unix::process::CommandExt, path::PathBuf, process::Command};
 
@@ -185,6 +186,14 @@ fn main() -> io::Result<()> {
             println!("{}", inventory::preview(&dir, previous.as_deref())?);
             return Ok(());
         }
+        Some("inspect-tabs") => {
+            let path = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
+            if args.next().is_some() {
+                return Err(io::Error::other("expected inspect-tabs DIR"));
+            }
+            println!("{}", serde_json::Value::Array(session::inspect(&path)?));
+            return Ok(());
+        }
         Some("inspect-profile") => {
             let path = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
             if args.next().is_some() {
@@ -240,7 +249,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, inspect-tabs DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }

@@ -13,6 +13,10 @@ fn request(args: &[String]) -> io::Result<Value> {
             .map_err(|_| io::Error::other("Expected numeric task ID"))
     };
     Ok(match args.as_slice() {
+        ["import-tabs", name, profile, tokens @ ..] if !tokens.is_empty() => {
+            let urls = crate::session::select(std::path::Path::new(profile), tokens)?;
+            json!({"op":"importTabs","name":name,"urls":urls})
+        }
         ["list"] => json!({"op":"list"}),
         ["wait", key, ms] => {
             json!({"op":"control","id":id(key)?,"waitMs":ms.parse::<u64>().ok().filter(|v|*v<=86_400_000).ok_or_else(||io::Error::other("Expected milliseconds up to 86400000"))?})
@@ -35,7 +39,7 @@ fn request(args: &[String]) -> io::Result<Value> {
         ["finish", key, keep @ ..] => json!({"op":"finish","id":id(key)?,"keep":keep}),
         _ => {
             return Err(io::Error::other(
-                "Unknown task command or arguments. Expected list, create [--durable] NAME, attach|pages|control ID, wait ID MS, snapshot|ax|handoff ID PAGE, goto|click ID PAGE ARG, fill ID PAGE TARGET TEXT, snapshots ID PAGE... or finish ID [KEEP...]",
+                "Unknown task command or arguments. Expected list, import-tabs NAME DIR TOKEN..., create [--durable] NAME, attach|pages|control ID, wait ID MS, snapshot|ax|handoff ID PAGE, goto|click ID PAGE ARG, fill ID PAGE TARGET TEXT, snapshots ID PAGE... or finish ID [KEEP...]",
             ));
         }
     })

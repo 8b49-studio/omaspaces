@@ -13,6 +13,8 @@ class Site(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path.startswith("/saved/"):
+            self.server.saved_requests.append(self.path)
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
@@ -44,6 +46,7 @@ document.querySelector("button").onclick = e => {
 
 
 site = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+site.saved_requests = []
 threading.Thread(target=site.serve_forever, daemon=True).start()
 outputs = json.loads(subprocess.check_output(["swaymsg", "-t", "get_outputs"]))
 assert len(outputs) == 1 and outputs[0]["name"] == "HEADLESS-1"
@@ -113,7 +116,7 @@ def pair(delay=False, direct=False):
 
 if os.getenv("OMA_JS_AGENT") and os.getenv("OMA_CHROMIUM_BIN"):
     from chromium_controller import check_controller
-    check_controller(f"http://127.0.0.1:{site.server_port}")
+    check_controller(f"http://127.0.0.1:{site.server_port}", site.saved_requests)
 
 for index in range(int(os.getenv("ROUNDS", 1))):
     if os.getenv("COMPARE_PATH") == "1":
