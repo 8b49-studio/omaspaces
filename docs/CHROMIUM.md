@@ -59,3 +59,11 @@ Target the full browser build. The CEF preview does not have a migration wizard.
 ### Reproducible baseline
 
 Run `python3 tests/chromium_extensions.py` on Arch Chromium. Version 159.0.8154.58 executed a local Manifest V3 content script in two disposable profiles. A control profile and a restart without the unpacked extension flag both returned the original page. This only tests the extension runtime. Store installs, automatic updates, real profile migration and the future branded build remain unverified.
+
+### Local extension development
+
+Treat unpacked extensions as a separate source in the migration wizard. Offer to select the local build directory containing manifest.json, show its path and ID, and keep the link to the working tree. Never substitute a Web Store release for a development build. Report a missing directory or changed ID explicitly. Keep a persistent development profile and a disposable clean profile for first-run tests. Use separate profiles when testing release and local builds with the same ID.
+
+Run `python3 tests/chromium_dev.py` on Arch Chromium. The test changes an unpacked MV3 extension page script in place and explicitly loads the same directory on each launch. The extension ID stayed stable across all four launches. Build 2 read build 1's marker in both chrome.storage.local and extension-origin IndexedDB. A further restart read build 2's marker. A second profile started empty. This tests reuse within a profile. No state was imported across browsers.
+
+Remaining checks include reloading without restarting Chromium, refreshing affected tabs and service workers, moving a checkout and importing supported settings into a new profile. A headless runtime.reload trial did not produce the second report. Do not treat it as a pass. A worker-only restart trial also observed stale code, so verify the executing build independently of storage.
