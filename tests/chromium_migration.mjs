@@ -1,4 +1,4 @@
-// Exercise the launcher's offline HTML with disposable source and destination profiles.
+// Exercise the launcher's migration UI with disposable source and destination profiles.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -15,6 +15,13 @@ const urls = join(dir, 'urls.txt')
 const render = (...args) => execFileSync(launcher, ['plan-migration', src, dst, ...args], {
   encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
 })
+function restoreHtml(html, restore) {
+  return html.replace(/^(const \{colors:.*? = )(.+)$/m, (_, declaration, json) => {
+    const {colors, plan:{from, to, extensions}} = JSON.parse(json)
+    const plan = {from, to, extensions, restore, session:{status:'missing'}}
+    return declaration + JSON.stringify({colors, rows:[], plan}).replaceAll('<', '\\u003c')
+  })
+}
 let browser
 try {
   await mkdir(join(src, 'Sessions_Encrypted'), {recursive: true})
@@ -65,6 +72,8 @@ try {
     const downloadList = () => downloadJson(saveList, 'omaspaces-extensions.json')
     await page.setContent(html)
     await page.locator('#addons input[type=checkbox]:enabled').first().waitFor()
+    assert.equal(await page.evaluate(() => 'omaSelection' in window), false)
+    assert.equal(await page.locator('#restore-selected, #cancel-restore').count(), 0)
     assert.equal(await page.locator('#summary b').nth(1).textContent(), '1')
     assert.match(await page.locator('#session').innerText(), /v5/)
     assert.equal(await page.locator('#picker input').count(), 0)
@@ -115,10 +124,62 @@ try {
     const rows = JSON.parse(execFileSync(launcher, ['inspect-urls', urls]))
     assert.deepEqual(tokens, [rows[1].token])
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const pl = locale === 'pl-PL'
+    const submit = page.locator('#restore-selected')
+    const cancel = page.locator('#cancel-restore')
+    await page.goto('about:blank')
+    await page.setContent(restoreHtml(html, 'unknown'))
+    await notes.check()
+    assert.equal(await page.evaluate(() => 'omaSelection' in window), false)
+    assert.equal(await page.locator('#review a').innerText(), 'Daily notes')
+    assert.deepEqual(await downloadList(), {version:1, extensions:[id]})
+    const selection = () => page.evaluate(() => Promise.race([window.omaSelection, 'pending']))
+    for (const restore of ['store', 'prompt']) {
+      const content = restoreHtml(html, restore)
+      const label = restore === 'store'
+        ? (pl ? 'Otwórz strony Chrome Web Store' : 'Open Chrome Web Store pages')
+        : (pl ? 'Sprawdź prośby o instalację' : 'Review installation prompts')
+      for (const abort of [true, false]) {
+        await page.goto('about:blank')
+        await page.setContent(content)
+        assert.ok(await page.evaluate(() => window.omaSelection instanceof Promise))
+        assert.equal(await selection(), 'pending')
+        assert.equal(await page.locator('#summary').innerText(), src + ' → ' + dst)
+        assert.equal(await page.locator('#session, #picker:visible, #save:visible').count(), 0)
+        assert.doesNotMatch(await page.locator('body').innerText(), /--urls|[a-p]{32}/)
+        assert.equal(await page.locator('#addons :checked').count(), 0)
+        assert.ok(await submit.isDisabled())
+        assert.equal(await submit.innerText(), label + ' (0)')
+        assert.equal(await cancel.innerText(), pl ? 'Anuluj' : 'Cancel')
+        if (abort) {
+          await cancel.click()
+        } else {
+          await notes.check()
+          assert.equal(await submit.innerText(), label + ' (1)')
+          await page.locator('#addons button').click()
+          assert.ok(await submit.isDisabled())
+          assert.equal(await submit.innerText(), label + ' (0)')
+          await toggle.click()
+          await disabled.check()
+          await toggle.click()
+          await notes.check()
+          assert.equal(await submit.innerText(), label + ' (2)')
+          assert.equal(await page.locator('a').count(), 0)
+          assert.ok(!await saveList.isVisible())
+          assert.doesNotMatch(await page.locator('body').innerText(), /[a-p]{32}/)
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+          assert.equal(await selection(), 'pending')
+          await submit.click()
+        }
+        assert.ok(await submit.isDisabled())
+        assert.ok(await cancel.isDisabled())
+        assert.deepEqual(await selection(), abort ? [] : [id, disabledId])
+      }
+    }
     assert.deepEqual(requests, [])
     await page.close()
   }
-  console.log('Migration preview PL/EN, encrypted source, tab and extension downloads, store review OK')
+  console.log('Migration PL/EN, offline downloads, store links, restore selection and cancellation OK')
 } finally {
   await browser?.close()
   await rm(dir, {recursive:true, force:true})

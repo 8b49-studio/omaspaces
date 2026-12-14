@@ -28,6 +28,8 @@ fi
 timeout 30 python3 tests/chromium_history.py
 python3 tests/chromium_extensions.py
 timeout 30 python3 tests/chromium_reinstall.py
+python3 tests/chromium_choose.py
+timeout 65 python3 tests/chromium_chooser.py
 timeout 90 python3 tests/chromium_preferences.py
 python3 tests/chromium_dev.py
 timeout 35 python3 tests/chromium_reload.py

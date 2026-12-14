@@ -8,6 +8,10 @@ use std::{
 
 pub fn inspect(source: &Path, destination: &Path, selection: &Path) -> io::Result<Value> {
     let plan: Value = serde_json::from_slice(&fs::read(selection)?)?;
+    check(source, destination, &plan)
+}
+
+pub fn check(source: &Path, destination: &Path, plan: &Value) -> io::Result<Value> {
     if plan["version"] != 1 {
         return Err(io::Error::other("expected extension selection version 1"));
     }

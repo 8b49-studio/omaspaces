@@ -123,7 +123,11 @@ pub fn store_name(row: &Value) -> Option<&str> {
 
 // The picker needs only names and store links. Storage conflicts belong to the detailed report.
 pub fn reinstall_options(source: &Path, destination: &Path) -> io::Result<Vec<Value>> {
-    let installed = extensions(destination)?;
+    let installed = if destination.try_exists()? {
+        extensions(destination)?
+    } else {
+        Vec::new()
+    };
     let ids: std::collections::BTreeSet<_> = installed
         .iter()
         .filter_map(|row| row["id"].as_str())

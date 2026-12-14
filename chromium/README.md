@@ -263,6 +263,28 @@ and a combined import action are pending.
 
 ### Extension queue
 
+The local Arch package includes an **Import extensions** desktop action.
+It uses Python 3 and Zenity 4 on Wayland. Enter the destination profile name,
+choose a Chrome or Chromium source and check the extensions you want.
+The button opens one Chrome Web Store tab per selected missing extension
+in the named destination. Approve installs there. Cancel closes the chooser
+without launching the destination. No JSON exchange is needed.
+
+From a checkout, point the script at a launcher installed beside its browser:
+
+```sh
+chromium/choose-profile.py "$launcher" --restore-dialog
+chromium/choose-profile.py "$launcher" --restore work
+```
+
+For a known source and destination, use
+`OMASPACES_PROFILE=work "$launcher" choose-extensions "$source_profile" --store`.
+Use `--prompt` instead only after rebuilding the downstream with the native
+installer patch. The temporary chooser profile is separate from the destination.
+It is removed on normal exit. Existing extensions are rechecked on confirmation.
+
+#### Offline list
+
 In the transfer preview, select extensions and choose **Save list (JSON)**.
 Store links open in the browser viewing the preview. To target a specific
 OmaSpaces profile, use the saved selection with the launcher instead.

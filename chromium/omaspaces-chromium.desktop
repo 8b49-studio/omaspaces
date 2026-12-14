@@ -8,7 +8,7 @@ StartupWMClass=omaspaces-chromium
 Terminal=false
 Categories=Network;WebBrowser;
 MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
-Actions=Start;Extensions;Settings;
+Actions=Start;Extensions;ImportExtensions;Settings;
 
 [Desktop Action Start]
 Name=Open OmaSpaces start page
@@ -21,3 +21,8 @@ Exec=omaspaces-chromium extensions
 [Desktop Action Settings]
 Name=Settings
 Exec=omaspaces-chromium settings
+
+[Desktop Action ImportExtensions]
+Name=Import extensions
+Name[pl]=Importuj rozszerzenia
+Exec=/usr/lib/omaspaces-chromium/choose-profile.py omaspaces-chromium --restore-dialog

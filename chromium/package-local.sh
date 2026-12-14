@@ -7,7 +7,7 @@ out="$OMA_BUILD_ROOT/chromium-159.0.8154.58/out/Release"
 test -x "$out/chrome"
 stage=$(mktemp -d "$OMA_BUILD_ROOT/package.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
-cp PKGBUILD omaspaces-chromium.{desktop,svg} "$stage/"
+cp PKGBUILD choose-profile.py omaspaces-chromium.{desktop,svg} "$stage/"
 cd "$stage"
 export PKGDEST="$stage"
 makepkg --noconfirm
@@ -19,6 +19,8 @@ mkdir verify
 bsdtar -xf "$package" -C verify
 desktop-file-validate verify/usr/share/applications/omaspaces-chromium.desktop
 test -x verify/usr/bin/omaspaces-chromium
+test -x verify/usr/lib/omaspaces-chromium/choose-profile.py
+cmp choose-profile.py verify/usr/lib/omaspaces-chromium/choose-profile.py
 for bin in chrome omaspaces-chromium; do
   cmp "$out/$bin" "verify/usr/lib/omaspaces-chromium/$bin"
 done

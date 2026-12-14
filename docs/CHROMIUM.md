@@ -321,8 +321,15 @@ baseline during compilation, not a steady-state memory or latency guarantee.
 
 [Ego Lite onboarding](https://www.egolite.ai/document/en/docs/quick-start)
 advertises working extensions after import. It does not specify how the
-browser reinstalls them. OmaSpaces uses a [saved selection](../chromium/README.md#extension-queue)
-and checks both profiles before requesting installation. An offline
+browser reinstalls them. The [direct chooser](../chromium/README.md#extension-queue)
+passes selected IDs to the launcher through a disposable browser pipe.
+The offline preview also supports saving a selection. Both paths recheck
+the source and destination before launching the named profile. The
+[chooser integration test](../tests/chromium_chooser.py) exercises the real
+browser UI with synthetic profiles, then records the destination arguments.
+A separate virtual Wayland keyboard run with Zenity and stock Chromium 159
+verified the destination directory and store URL with external resolution
+blocked. Live installation and native Settings integration remain open. An offline
 [launcher test](../tests/chromium_reinstall.py) opens a real stock Chromium
 target in an isolated profile, verifies the store URL and checks that opening
 a page does not mark the extension installed. Resume and completion use

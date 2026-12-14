@@ -14,7 +14,8 @@ depends=(sqlite alsa-lib at-spi2-core cairo dbus expat glib2 glibc gtk3 hicolor-
          brotli dav1d double-conversion flac fontconfig freetype2 harfbuzz
          highway libdrm libjpeg-turbo libwebp libxml2 libxslt openh264 opus
          simdutf minizip zstd)
-optdepends=('nodejs: run JavaScript agent clients' 'qt6-base: Qt desktop integration' 'pipewire: Wayland screen sharing')
+optdepends=('python: graphical extension import' 'zenity: graphical extension import'
+            'nodejs: run JavaScript agent clients' 'qt6-base: Qt desktop integration' 'pipewire: Wayland screen sharing')
 
 package() {
   local root=${OMA_BUILD_ROOT:-"$HOME/Projects/omaspaces-chromium-build"}
@@ -27,6 +28,7 @@ package() {
   install -Dm755 -t "$dest" "$out/"{libEGL.so,libGLESv2.so,libvk_swiftshader.so,libvulkan.so.1}
   if [[ -f $out/libqt6_shim.so ]]; then install -Dm755 -t "$dest" "$out/libqt6_shim.so"; fi
   install -Dm644 -t "$dest/locales" "$out"/locales/*.pak
+  install -Dm755 "$startdir/choose-profile.py" "$dest/choose-profile.py"
   install -d "$pkgdir/usr/bin"
   ln -s "../lib/$pkgname/$pkgname" "$pkgdir/usr/bin/$pkgname"
   install -Dm644 "$startdir/$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"

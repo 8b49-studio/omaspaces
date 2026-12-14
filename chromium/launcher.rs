@@ -8,6 +8,7 @@ mod pipe;
 pub mod task_tab;
 static WINDOW_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 mod checkpoints;
+mod chooser;
 mod extension_plan;
 mod history;
 mod inventory;
@@ -287,15 +288,28 @@ fn main() -> io::Result<()> {
             println!("{}", inventory::inspect(&path)?);
             return Ok(());
         }
-        Some("restore-extensions") => {
+        Some(op @ ("restore-extensions" | "choose-extensions")) => {
+            let interactive = op == "choose-extensions";
+            let theme = source;
             if env::var("OMASPACES_PROFILE").is_err() {
                 return Err(io::Error::other(
                     "set OMASPACES_PROFILE to the destination name",
                 ));
             }
             let source = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
-            let selection = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
+            let file = if interactive {
+                None
+            } else {
+                Some(PathBuf::from(
+                    args.next().ok_or(io::ErrorKind::InvalidInput)?,
+                ))
+            };
             let mode = args.next().unwrap_or_else(|| "--status".into());
+            if interactive && !matches!(mode.as_str(), "--store" | "--prompt") {
+                return Err(io::Error::other(
+                    "expected choose-extensions SOURCE --store|--prompt",
+                ));
+            }
             if args.next().is_some()
                 || !matches!(mode.as_str(), "--status" | "--store" | "--prompt")
             {
@@ -307,7 +321,25 @@ fn main() -> io::Result<()> {
                 .join("omaspaces-chromium")
                 .join(&name)
                 .join("Default");
-            let rows = reinstall::inspect(&source, &destination, &selection)?;
+            let rows = if let Some(file) = file {
+                reinstall::inspect(&source, &destination, &file)?
+            } else {
+                let plan = serde_json::json!({
+                    "from":source.display().to_string(), "to":name,
+                    "session":{"status":"missing"}, "restore":&mode[2..],
+                    "extensions":inventory::reinstall_options(&source,&destination)?
+                });
+                let html = selection_html(&theme, serde_json::json!([]), Some(plan));
+                let ids = chooser::choose(&cmd, html)?;
+                if ids.is_empty() {
+                    return Ok(());
+                }
+                reinstall::check(
+                    &source,
+                    &destination,
+                    &serde_json::json!({"version":1,"extensions":ids}),
+                )?
+            };
             let pending: Vec<_> = rows
                 .as_array()
                 .unwrap()
@@ -321,10 +353,12 @@ fn main() -> io::Result<()> {
             }
             cmd.arg("--profile-directory=Default");
             if mode == "--store" {
-                cmd.arg(format!(
-                    "https://chromewebstore.google.com/detail/{}",
-                    pending[0]
-                ));
+                for id in pending
+                    .iter()
+                    .take(if interactive { pending.len() } else { 1 })
+                {
+                    cmd.arg(format!("https://chromewebstore.google.com/detail/{id}"));
+                }
             } else {
                 cmd.arg(format!(
                     "--omaspaces-install-extensions={}",
@@ -380,7 +414,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, session-status DIR, inspect-tabs DIR, pick-tabs DIR, inspect-urls FILE, pick-urls FILE, plan-migration SOURCE DEST [--urls FILE], inspect-extension-data SOURCE DEST, restore-extensions SOURCE FILE [--status|--store|--prompt], store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, session-status DIR, inspect-tabs DIR, pick-tabs DIR, inspect-urls FILE, pick-urls FILE, plan-migration SOURCE DEST [--urls FILE], inspect-extension-data SOURCE DEST, choose-extensions SOURCE --store|--prompt, restore-extensions SOURCE FILE [--status|--store|--prompt], store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }

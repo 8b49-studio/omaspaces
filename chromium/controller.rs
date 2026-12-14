@@ -63,7 +63,32 @@ pub fn socket_path(name: &str) -> io::Result<PathBuf> {
     )
 }
 
-pub fn run(mode: &str, name: &str, profile: &Path, cmd: Command) -> io::Result<()> {
+pub type BrowserPipe = Pipe<BufReader<std::process::ChildStdout>, std::process::ChildStdin>;
+
+pub fn launch_pipe(cmd: &Command) -> io::Result<(std::process::Child, BrowserPipe)> {
+    // Chromium reads commands on fd 3 and sends replies on fd 4.
+    let mut child = Command::new("bash")
+        .args([
+            "-c",
+            r#"exec 3<&0 4>&1 </dev/null >/dev/null
+exec "$@""#,
+            "omaspaces",
+        ])
+        .arg(cmd.get_program())
+        .args(cmd.get_args())
+        .envs(cmd.get_envs().filter_map(|(k, v)| v.map(|v| (k, v))))
+        .args(["--no-first-run", "--remote-debugging-pipe"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let pipe = Pipe::new(
+        BufReader::new(child.stdout.take().unwrap()),
+        child.stdin.take().unwrap(),
+    );
+    Ok((child, pipe))
+}
+
+pub fn run(mode: &str, name: &str, profile: &Path, mut cmd: Command) -> io::Result<()> {
     let path = socket_path(name)?;
     if mode == "nodejs" {
         return Err(Command::new("node")
@@ -91,25 +116,7 @@ pub fn run(mode: &str, name: &str, profile: &Path, cmd: Command) -> io::Result<(
     }
     let listener = UnixListener::bind(&path)?;
     let _socket = Socket(path);
-    // Chromium reads commands on fd 3 and sends replies on fd 4.
-    let mut child = Command::new("bash")
-        .args([
-            "-c",
-            r#"exec 3<&0 4>&1 </dev/null >/dev/null
-exec "$@""#,
-            "omaspaces",
-        ])
-        .arg(cmd.get_program())
-        .args(cmd.get_args())
-        .envs(cmd.get_envs().filter_map(|(k, v)| v.map(|v| (k, v))))
-        .args(["--no-first-run", "--remote-debugging-pipe", "about:blank"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let mut pipe = Pipe::new(
-        BufReader::new(child.stdout.take().unwrap()),
-        child.stdin.take().unwrap(),
-    );
+    let (mut child, mut pipe) = launch_pipe(cmd.arg("about:blank"))?;
     let (tx, rx) = mpsc::channel();
     let exit = tx.clone();
     thread::spawn(move || {
