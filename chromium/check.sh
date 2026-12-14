@@ -23,3 +23,6 @@ if [[ -x $root/headless/usr/bin/sway ]]; then
   export LD_LIBRARY_PATH="$root/headless/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 OMA_CROSS_PATH=1 CHROMIUM_PROBE=1 ROUNDS=${ROUNDS:-3} tests/headless.sh
+if [[ ${OMA_PACKAGE_AFTER_CHECK:-0} == 1 && $# == 0 ]]; then
+  chromium/package-local.sh
+fi

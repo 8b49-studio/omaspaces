@@ -13,8 +13,4 @@ cp -a --reflink=auto /usr/lib/chromium/. "$out/"
 mv "$out/chromium" "$out/chrome"
 mv "$out/chrome-sandbox" "$out/chrome_sandbox"
 cp target/release/omaspaces-chromium "$out/"
-cp PKGBUILD omaspaces-chromium.{desktop,svg} "$tmp/"
-cd "$tmp"
-makepkg --nodeps --noarchive --noconfirm
-test -x pkg/omaspaces-chromium/usr/bin/omaspaces-chromium
-desktop-file-validate pkg/omaspaces-chromium/usr/share/applications/*.desktop
+./package-local.sh

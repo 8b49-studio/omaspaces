@@ -52,7 +52,7 @@ The native task controller, in-browser transfer UI, store installation, durable 
 
 ## Local Arch staging
 
-Run `chromium/check-stage.sh` after compiling the launcher to test the package layout with a disposable copy of system Chromium. For the actual build, run `makepkg` in this directory after the downstream checks pass. The package uses the local verified output and keeps the preview executable, desktop file and profile data separate from CEF. Uninstalling the preview package leaves profiles intact. Do not distribute this development package without a dependency and license review.
+Run `chromium/check-stage.sh` after compiling the launcher to make and extract a disposable test package using stock Chromium. For the downstream build, run `OMA_PACKAGE_AFTER_CHECK=1 ROUNDS=30 chromium/check.sh` from the repository root. This runs makepkg locally only after the downstream checks pass. The script compares the extracted browser and launcher byte for byte with the build outputs, validates the desktop file and writes the package and SHA256SUMS to a digest directory under $OMA_BUILD_ROOT/packages. It does not install or upload the package. The package uses the local verified output and keeps the preview executable, desktop file and profile data separate from CEF. Uninstalling the preview package leaves profiles intact. Do not distribute this development package without a dependency and license review.
 
 ## Profile and extension inventory
 
