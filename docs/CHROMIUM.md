@@ -288,3 +288,30 @@ exclude browser startup, file parsing and physical display latency.
 The [picker tests](../tests/chromium_tab_picker.mjs) cover keyboard navigation,
 filtering, selections across pages and download order. Native Settings
 integration and downstream verification remain open.
+
+### Profile transfer preview
+
+The [offline view](../chromium/README.md#profile-transfer-preview) shares the
+tab picker with standalone selection. A separate [extension component](../chromium/extension-picker.mjs)
+shows version and storage conflicts, including entries excluded from manual
+store review. The [integration test](../tests/chromium_migration.mjs) uses
+synthetic profiles in both languages at 360 CSS pixels, checks a v5 session,
+an account bookmark count, explicit URL selection, store destinations and zero
+page requests. Run with `OMA_PICKER_TEST=1` and Playwright available to Node.
+The chooser and report read the theme at launch. They do not monitor changes.
+
+### Lazy import resource check
+
+Run `OMA_LAZY_TEST=1 OMA_CHROMIUM_BIN=/usr/lib/chromium/chromium tests/headless.sh`
+with Sway and psutil available after building the release launcher.
+The [test](../tests/chromium_lazy.py) uses a virtual Wayland output,
+a local fixture and four tasks of 250 distinct addresses each.
+
+[One stock Chromium 159 run](chromium-lazy.jsonl) recorded 306 MiB of browser
+process tree PSS before import and 307 MiB after it. Import took 11.813 ms
+and issued zero fixture requests. Reading one deferred page per task in a
+single call took 239.673 ms including navigation, issued four requests and
+raised PSS to 355 MiB. Finishing all tasks returned the process count from
+16 to 12 with 313 MiB PSS. PSS is rounded and varies with shared mappings.
+CPU seconds cover processes alive at each sample. This is a functional
+baseline during compilation, not a steady-state memory or latency guarantee.

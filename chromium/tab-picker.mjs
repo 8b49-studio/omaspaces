@@ -21,7 +21,7 @@ export function mountTabPicker(container, rows, onSelection) {
   }
 
   const root = element('div')
-  root.style.cssText = 'display:grid; gap:.6em; min-width:0; color:CanvasText; background:Canvas'
+  root.style.cssText = 'display:grid; gap:.6em; min-width:0; color:var(--fg,CanvasText); background:var(--panel,Canvas)'
   const toolbar = element('div')
   toolbar.style.cssText = 'display:flex; flex-wrap:wrap; gap:.5em'
   const search = element('input')
@@ -45,7 +45,7 @@ export function mountTabPicker(container, rows, onSelection) {
   toolbar.append(search, select, clear)
   const count = element('output')
   const list = element('div')
-  list.style.cssText = 'overflow:auto; max-height:min(45vh, 30em); border:1px solid GrayText'
+  list.style.cssText = 'overflow:auto; max-height:min(45vh, 30em); border:1px solid var(--edge,GrayText); border-radius:.65rem'
   const empty = element('div', rows.length ? text.noMatch : text.empty)
   const pageSize = 50
   const items = rows.map(row => ({ row, key: row.url.toLowerCase(), checked: false }))
@@ -61,7 +61,7 @@ export function mountTabPicker(container, rows, onSelection) {
     box.value = start + offset
     box.checked = item.checked
     const position = element('span', `${text.window} ${window} · ${text.tab} ${index + 1}`)
-    position.style.cssText = 'font-size:.875em; white-space:nowrap; color:GrayText'
+    position.style.cssText = 'font-size:.875em; white-space:nowrap; color:var(--fg,GrayText)'
     const address = element('bdi', url)
     address.title = url
     address.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap'

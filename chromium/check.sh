@@ -21,6 +21,10 @@ timeout 30 python3 tests/chromium_start.py
 timeout 30 python3 tests/chromium_settings.py
 python3 tests/chromium_transfer.py
 python3 tests/chromium_sessions.py
+if [[ ${OMA_PICKER_TEST:-0} == 1 ]]; then
+  CHROMIUM="$OMA_CHROMIUM_BIN" timeout 35 node tests/chromium_extension_picker.mjs
+  timeout 35 node tests/chromium_migration.mjs
+fi
 timeout 30 python3 tests/chromium_history.py
 python3 tests/chromium_extensions.py
 timeout 90 python3 tests/chromium_preferences.py

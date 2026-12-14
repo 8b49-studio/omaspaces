@@ -229,3 +229,30 @@ Keep receipts on the destination. Undo in reverse order. A later edit to an
 imported value prevents undo from overwriting it. The adapter checks extension
 ID and schema version independently of the read-only installation report.
 OmaSpaces does not yet provide a transport or a Settings dialog for packets.
+
+### Profile transfer preview
+
+On Wayland, the optional Zenity 4 source chooser uses a temporary GTK stylesheet
+derived from the active Omarchy palette. It prints one selected source directory.
+Cancellation exits without printing a path. Run from the repository root with
+an existing destination profile directory in `destination`.
+
+```sh
+launcher=chromium/target/release/omaspaces-chromium
+source_profile=$(chromium/choose-profile.py "$launcher") &&
+  "$launcher" plan-migration "$source_profile" "$destination" > transfer.html
+```
+
+Open the local file to compare extensions, inspect separate local and account
+bookmark counts, check history availability and choose tabs. A dash means
+the category was absent or unreadable. Close the source browser before
+generating the report for a consistent snapshot. An empty directory can stand
+in for a new destination. The report contains profile paths and may include
+URLs. Keep it local and regenerate it after a theme or source change.
+
+Only missing store extensions are selectable for manual review. Selecting an
+entry displays a store link. Installation remains a separate user action.
+The tab download works with `task import-tabs`. For an exported list, add
+`--urls FILE` to the preview and use `task import-urls` with that file.
+The preview does not write to either profile. Native Settings integration
+and a combined import action are pending.

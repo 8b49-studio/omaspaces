@@ -26,6 +26,10 @@ for i in {1..100}; do
 done
 export SWAYSOCK="$tmp/sway-ipc.$UID.$compositor.sock" WAYLAND_DISPLAY=wayland-1
 [[ -S $SWAYSOCK && -S $tmp/$WAYLAND_DISPLAY ]] || { cat "$tmp/compositor.log"; exit 1; }
+if [[ ${OMA_LAZY_TEST:-0} == 1 ]]; then
+  "${OMA_METRICS_PYTHON:-/usr/bin/python3}" tests/chromium_lazy.py
+  exit 0
+fi
 if [[ ${CHROMIUM_RESOURCES:-0} == 1 ]]; then
   "${OMA_METRICS_PYTHON:-/usr/bin/python3}" tests/chromium_resources.py
   exit 0

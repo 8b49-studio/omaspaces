@@ -73,6 +73,32 @@ fn start_page(source: &str) -> String {
     )
 }
 
+fn selection_html(theme: &str, rows: serde_json::Value, plan: Option<serde_json::Value>) -> String {
+    let colors = [
+        ("background", "111c18"),
+        ("foreground", "f7e8b2"),
+        ("accent", "8cd3cb"),
+        ("lighter_background", "23372b"),
+        ("bright_foreground", "f7e8b2"),
+        ("selection", "32473b"),
+    ]
+    .map(|(key, default)| format!("#{}", color(theme, key).unwrap_or(default)));
+    let migration = if plan.is_some() {
+        concat!(
+            include_str!("extension-picker.mjs"),
+            "\n",
+            include_str!("migration.mjs")
+        )
+    } else {
+        ""
+    };
+    let data = serde_json::json!({"colors":colors, "rows":rows, "plan":plan});
+    include_str!("tab-selection.html")
+        .replace("__COMPONENT__", include_str!("tab-picker.mjs"))
+        .replace("__MIGRATION__", migration)
+        .replace("__DATA__", &data.to_string().replace('<', r"\u003c"))
+}
+
 fn main() -> io::Result<()> {
     let home = PathBuf::from(env::var_os("HOME").ok_or(io::ErrorKind::NotFound)?);
     let state = env::var_os("XDG_STATE_HOME")
@@ -187,15 +213,46 @@ fn main() -> io::Result<()> {
             println!("{}", inventory::preview(&dir, previous.as_deref())?);
             return Ok(());
         }
-        Some("inspect-extension-data") => {
+        Some(mode @ ("inspect-extension-data" | "plan-migration")) => {
             let from = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
             let to = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
-            if args.next().is_some() {
-                return Err(io::Error::other(
-                    "expected inspect-extension-data SOURCE DEST",
-                ));
+            let rest: Vec<_> = args.collect();
+            let export = match rest.as_slice() {
+                [] => None,
+                [flag, file] if mode == "plan-migration" && flag == "--urls" => Some(file),
+                _ => {
+                    return Err(io::Error::other(
+                        "expected SOURCE DEST or plan-migration SOURCE DEST --urls FILE",
+                    ));
+                }
+            };
+            let report = extension_plan::inspect(&from, &to)?;
+            if mode == "inspect-extension-data" {
+                println!("{report}");
+                return Ok(());
             }
-            println!("{}", extension_plan::inspect(&from, &to)?);
+            let mut session = session::status(&from)?;
+            let tabs = if let Some(file) = export {
+                session = serde_json::json!({"status":"export"});
+                session::Source::Urls(file.as_ref()).inspect()?
+            } else if session["status"] == "supported" {
+                session::Source::Profile(&from)
+                    .inspect()
+                    .unwrap_or_else(|_| {
+                        session["status"] = "invalid".into();
+                        Vec::new()
+                    })
+            } else {
+                Vec::new()
+            };
+            let plan = serde_json::json!({
+                "from":from.display().to_string(), "to":to.display().to_string(),
+                "bookmarks":transfer::count(&from.join("Bookmarks")).ok(),
+                "accountBookmarks":transfer::count(&from.join("AccountBookmarks")).ok(),
+                "history":history::preview(&from).ok().and_then(|v| v["urls"].as_u64()),
+                "extensions":report["extensions"], "session":session
+            });
+            print!("{}", selection_html(&source, tabs.into(), Some(plan)));
             return Ok(());
         }
         Some(
@@ -214,19 +271,9 @@ fn main() -> io::Result<()> {
             } else {
                 session::Source::Profile(&path)
             };
-            let rows = serde_json::Value::Array(input.inspect()?).to_string();
+            let rows = serde_json::Value::Array(input.inspect()?);
             if matches!(mode, "pick-tabs" | "pick-urls") {
-                let colors = [
-                    ("background", "111c18"),
-                    ("foreground", "f7e8b2"),
-                    ("accent", "8cd3cb"),
-                ]
-                .map(|(key, default)| format!("#{}", color(&source, key).unwrap_or(default)));
-                let html = include_str!("tab-selection.html")
-                    .replace("__COMPONENT__", include_str!("tab-picker.mjs"))
-                    .replace("__COLORS__", &serde_json::json!(colors).to_string())
-                    .replace("__ROWS__", &rows.replace('<', r"\u003c"));
-                print!("{html}");
+                print!("{}", selection_html(&source, rows, None));
             } else {
                 println!("{rows}");
             }
@@ -287,7 +334,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, session-status DIR, inspect-tabs DIR, pick-tabs DIR, inspect-urls FILE, pick-urls FILE, inspect-extension-data SOURCE DEST, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, session-status DIR, inspect-tabs DIR, pick-tabs DIR, inspect-urls FILE, pick-urls FILE, plan-migration SOURCE DEST [--urls FILE], inspect-extension-data SOURCE DEST, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }

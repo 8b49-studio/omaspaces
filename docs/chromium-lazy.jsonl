@@ -1,0 +1,4 @@
+{"stage": "baseline", "product": "Chromium 159.0.8154.58", "requests": 0, "processes": 12, "drm_kib": {"drm-memory-vram": 4916, "drm-memory-gtt": 8196, "drm-memory-cpu": 0}, "pss_mib": 306, "cpu_s": 2.06}
+{"stage": "imported", "product": "Chromium 159.0.8154.58", "requests": 0, "processes": 12, "drm_kib": {"drm-memory-vram": 4916, "drm-memory-gtt": 8196, "drm-memory-cpu": 0}, "pss_mib": 307, "cpu_s": 2.14, "tasks": 4, "pages": 1000, "import_us": 11813}
+{"stage": "read", "product": "Chromium 159.0.8154.58", "requests": 4, "processes": 16, "drm_kib": {"drm-memory-vram": 4916, "drm-memory-gtt": 8196, "drm-memory-cpu": 0}, "pss_mib": 355, "cpu_s": 2.72, "read_us": 239673}
+{"stage": "finished", "product": "Chromium 159.0.8154.58", "requests": 4, "processes": 12, "drm_kib": {"drm-memory-vram": 4916, "drm-memory-gtt": 8196, "drm-memory-cpu": 0}, "pss_mib": 313, "cpu_s": 2.65, "tasks": 0, "finish_us": 43969}
