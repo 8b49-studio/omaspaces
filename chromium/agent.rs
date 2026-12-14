@@ -226,6 +226,47 @@ impl Agent {
                 .collect();
             return Ok(Value::Array(items));
         }
+        if matches!(op, "read" | "snapshots") {
+            let entries = if op == "read" {
+                &msg["pages"]
+            } else {
+                &msg["labels"]
+            };
+            let entries = entries
+                .as_array()
+                .filter(|v| (1..=4).contains(&v.len()))
+                .ok_or("Expected one to four pages")?;
+            // Validate the entire batch before restoring any lazy tab.
+            let mut keys = Vec::with_capacity(entries.len());
+            for entry in entries {
+                let (id, label) = if op == "read" {
+                    (&entry[0], &entry[1])
+                } else {
+                    (&msg["id"], entry)
+                };
+                let id = id.as_u64().ok_or("Missing task ID")?;
+                let space = self.spaces.get(&id).ok_or("Unknown task")?;
+                if !space.attached {
+                    return Err("Reattach this task first".into());
+                }
+                if space.data.manual.is_some() {
+                    return Err("Human has control".into());
+                }
+                let label = label
+                    .as_str()
+                    .filter(|key| space.data.pages.contains_key(*key))
+                    .ok_or("Unknown page")?;
+                keys.push((id, label));
+            }
+            for (id, label) in &keys {
+                self.spaces.get_mut(id).unwrap().load(send, label)?;
+            }
+            let tabs = keys
+                .iter()
+                .map(|(id, label)| &self.spaces[id].tabs[*label])
+                .collect::<Vec<_>>();
+            return Ok(json!(pipe.snapshots(&tabs)?));
+        }
         let id = msg["id"].as_u64().ok_or("Missing task ID")?;
         let space = self.spaces.get_mut(&id).ok_or("Unknown task")?;
         let label = msg["label"].as_str().unwrap_or("p1");
@@ -244,25 +285,6 @@ impl Agent {
             "control" => return Ok(json!(space.data.manual.is_none())),
             "pages" => return Ok(json!(space.data.pages.keys().collect::<Vec<_>>())),
             _ if space.data.manual.is_some() => return Err("Human has control".into()),
-            "snapshots" => {
-                let labels = msg["labels"]
-                    .as_array()
-                    .filter(|a| (1..=4).contains(&a.len()))
-                    .ok_or("Expected one to four labels")?;
-                let keys = labels
-                    .iter()
-                    .map(|l| {
-                        l.as_str()
-                            .filter(|k| space.data.pages.contains_key(*k))
-                            .ok_or("Unknown page")
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-                for key in &keys {
-                    space.load(send, key)?;
-                }
-                let tabs = keys.iter().map(|key| &space.tabs[*key]).collect::<Vec<_>>();
-                return Ok(json!(pipe.snapshots(&tabs)?));
-            }
             "finish" => {
                 let keep = msg["keep"].as_array().ok_or("Missing keep")?;
                 let labels = keep
@@ -459,6 +481,13 @@ mod restart_tests {
         agent
             .request(&mut pipe, &json!({"op":"finish","id":1,"keep":["notes"]}))
             .unwrap();
+        assert_eq!(
+            agent.request(
+                &mut pipe,
+                &json!({"op":"read","pages":[[1,"notes"],[2,"form"]]})
+            ),
+            Err("Reattach this task first".into())
+        );
         drop(agent);
         let mut next = Agent::open(&root).unwrap();
         let list = next.request(&mut pipe, &json!({"op":"list"})).unwrap();

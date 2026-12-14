@@ -23,6 +23,7 @@ python3 tests/chromium_transfer.py
 python3 tests/chromium_sessions.py
 timeout 30 python3 tests/chromium_history.py
 python3 tests/chromium_extensions.py
+timeout 90 python3 tests/chromium_preferences.py
 python3 tests/chromium_dev.py
 timeout 35 python3 tests/chromium_reload.py
 if [[ -x $root/headless/usr/bin/sway ]]; then

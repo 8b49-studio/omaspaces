@@ -29,6 +29,13 @@ fn request(args: &[String]) -> io::Result<Value> {
             let urls = crate::session::select(std::path::Path::new(profile), tokens)?;
             json!({"op":"importTabs","name":name,"urls":urls})
         }
+        ["read", pairs @ ..] if matches!(pairs.len(), 2 | 4 | 6 | 8) => {
+            let mut pages = Vec::new();
+            for pair in pairs.as_chunks::<2>().0 {
+                pages.push((id(pair[0])?, pair[1]));
+            }
+            json!({"op":"read","pages":pages})
+        }
         ["list"] => json!({"op":"list"}),
         ["wait", key, ms] => {
             json!({"op":"control","id":id(key)?,"waitMs":ms.parse::<u64>().ok().filter(|v|*v<=86_400_000).ok_or_else(||io::Error::other("Expected milliseconds up to 86400000"))?})
@@ -51,7 +58,7 @@ fn request(args: &[String]) -> io::Result<Value> {
         ["finish", key, keep @ ..] => json!({"op":"finish","id":id(key)?,"keep":keep}),
         _ => {
             return Err(io::Error::other(
-                "Unknown task command or arguments. Expected list, import-tabs NAME DIR TOKEN..., create [--durable] NAME, attach|pages|control ID, wait ID MS, snapshot|ax|handoff ID PAGE, goto|click ID PAGE ARG, fill ID PAGE TARGET TEXT, snapshots ID PAGE... or finish ID [KEEP...]",
+                "Unknown task command or arguments. Expected list, read ID PAGE [ID PAGE...], import-tabs NAME DIR TOKEN..., create [--durable] NAME, attach|pages|control ID, wait ID MS, snapshot|ax|handoff ID PAGE, goto|click ID PAGE ARG, fill ID PAGE TARGET TEXT, snapshots ID PAGE... or finish ID [KEEP...]",
             ));
         }
     })
@@ -85,6 +92,8 @@ fn rejects_incomplete_commands_before_connecting() {
     for s in [
         "finish",
         "finish bad",
+        "read 2 p1 3",
+        "read bad p1",
         "fill 1 p1 input",
         "snapshots 1",
         "snapshots 1 a b c d e",

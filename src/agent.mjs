@@ -104,6 +104,15 @@ Object.assign(globalThis, {
     return task(id)
   }
 })
+if (process.env.OMA_BATCH_READS === '1') {
+  globalThis.snapshotTaskPages = async (pages, options) => {
+    if (!Array.isArray(pages) || !pages.length || pages.length > 4 ||
+        pages.some(p => !Array.isArray(p) || p.length !== 2 ||
+          !Number.isSafeInteger(p[0]) || p[0] < 1 || typeof p[1] !== 'string' || !p[1]))
+      throw new Error('Expected one to four [task ID, page label] pairs')
+    return call('read', {pages}, options)
+  }
+}
 let source = ''
 process.stdin.setEncoding('utf8')
 for await (const chunk of process.stdin) source += chunk

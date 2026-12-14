@@ -151,6 +151,7 @@ omaspaces-chromium task wait "$id" 300000
 | `goto ID PAGE URL` | Navigate a named page, creating it if needed |
 | `snapshot ID PAGE`, `ax ID PAGE` | Text or accessibility tree |
 | `snapshots ID PAGE...` | Ordered group of one to four reads |
+| `read ID PAGE [ID PAGE...]` | One to four ordered reads across attached tasks |
 | `fill ID PAGE TARGET TEXT`, `click ID PAGE TARGET` | Use a CSS selector or a current accessibility reference |
 | `handoff ID PAGE`, `control ID`, `wait ID MS` | Request user input, check ownership or wait up to 86,400,000 ms |
 | `finish ID [KEEP...]` | Retain only the given labels. Omitting all labels removes the task |
@@ -185,3 +186,26 @@ This standalone preview uses the current Omarchy palette and the browser languag
 Run `omaspaces-chromium inspect-extension-data SOURCE DEST` with two existing profile directories. This reads extension preferences and checks the presence of Local Extension Settings, Sync Extension Settings and extension IndexedDB directories. It skips unrelated history and bookmark inventory. No extension database is opened or copied.
 
 The report distinguishes missing installations, absent data, conflicts, managed or unpacked installations and other unsupported sources. The report includes both manifest versions. Missing or different versions produce `version-missing` or `version-mismatch` and preserve the list of storage conflicts. A `ready` entry requires matching store versions and no observed directory conflict. This does not guarantee storage compatibility or transfer any preferences.
+
+### Cooperative MV3 preferences
+
+An extension author can bundle [extension-preferences.mjs](extension-preferences.mjs)
+and declare a small set of portable settings. The extension needs the storage
+permission. Run the calls inside the extension and serialize them with its own
+writes.
+
+```js
+import { extensionPreferences } from './extension-preferences.mjs'
+const prefs = extensionPreferences(1, { theme: 'string', compact: 'boolean', size: 'integer' })
+const packet = await prefs.snapshot() // source profile
+// Transfer the packet through the extension's own export/import UI.
+const rows = await prefs.preview(packet) // destination profile
+// After the user reviews rows and selects a policy:
+const receipt = await prefs.apply(packet, 'keep') // or 'replace'
+await prefs.rollback(receipt) // only if the user requests undo
+```
+
+Keep receipts on the destination. Undo in reverse order. A later edit to an
+imported value prevents undo from overwriting it. The adapter checks extension
+ID and schema version independently of the read-only installation report.
+OmaSpaces does not yet provide a transport or a Settings dialog for packets.

@@ -216,3 +216,38 @@ The [controller check](../tests/chromium_controller.py) used a real session writ
 | ---: | ---: | ---: |
 | 8 | 0.8945 | 1.247 |
 | 1,000 | 2.9445 | 3.705 |
+
+### Four-task reads
+
+The Chromium launcher accepts `task read 12 p1 17 form` and the JS client
+accepts `await snapshotTaskPages([[12, "p1"], [17, "form"]])`. Each call
+returns one to four text snapshots in request order. The controller checks
+every task and page before loading a deferred tab. An unknown page, a detached
+task or a task under human control rejects the group.
+
+[30 paired samples in microseconds](chromium-four-tasks.jsonl) from
+[the CLI test](../tests/chromium_cli.py) on stock Chromium 159.0.8154.58
+with the downstream build running concurrently. Each pair alternates which
+path runs first. Both read the same four warm local pages from four tasks and
+include process startup and JSON decoding. The single call won all 30 pairs.
+
+| Method | Median ms | p95 ms |
+| --- | ---: | ---: |
+| Four sequential CLI calls | 5.984 | 9.396 |
+| One grouped CLI call | 1.5795 | 2.658 |
+
+Reproduce with `OMA_MULTI_ROUNDS=30 ROUNDS=2 chromium/check.sh /usr/lib/chromium/chromium`.
+These timings exclude navigation and do not predict cold startup or page load time.
+
+### Cooperative extension preferences
+
+The installation preview now distinguishes missing and mismatched manifest
+versions. Separately, an [opt-in adapter](../chromium/extension-preferences.mjs)
+lets a cooperating extension migrate declared settings through its own
+`chrome.storage.local` API. The [two-profile test](../tests/chromium_preferences.py)
+runs a disposable unpacked extension, transfers a packet, exercises both
+conflict policies, restarts Chromium and verifies undo after a later edit.
+Run `python3 tests/chromium_preferences.py` with `OMA_CHROMIUM_BIN` set to the
+browser executable. This passed on stock Chromium 159.0.8154.58. The harness
+transports the packet. User-facing import, arbitrary third-party extensions,
+IndexedDB and signed-in sessions remain outside this test.

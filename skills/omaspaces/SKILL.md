@@ -46,3 +46,9 @@ Call `await task.finish({keep: ["p1"]})` to retain only that page, or `await tas
 When working with the Chromium development build, use `omaspaces-chromium` explicitly. An existing foreground `agent` controller must be running for your chosen profile. Use `task list` for current IDs and `tasks` to inspect offline checkpoints. Prefer the [native task commands](../../chromium/README.md#native-task-commands) for short operations. For a sequence of actions use `omaspaces-chromium nodejs` with the same profile and the JS examples above.
 
 After `task handoff ID PAGE`, use `task wait ID 300000` and let the user return control from their controller terminal. A timeout leaves the task with the user. After a restart, find your detached task by name and labels before running `task attach ID`. A pending handoff must be resolved by the user first.
+
+For two to four pages across attached Chromium tasks, prefer a single
+`omaspaces-chromium task read 12 p1 17 form` or
+`await snapshotTaskPages([[12, "p1"], [17, "form"]])` in the Chromium JS client.
+Substitute the actual IDs and labels. Results follow request order. A pending
+handoff blocks the whole group. Read other tasks separately while waiting.
