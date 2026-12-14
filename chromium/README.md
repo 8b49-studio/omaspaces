@@ -79,3 +79,7 @@ For live development, start a separate named profile with the dev command. Enabl
 Use `omaspaces-chromium inspect-profile DIR` to count bookmarks and visible HTTP(S) history URLs without listing the visited addresses. The preview runs only on request. An unavailable History database is reported separately from a zero count. A null bookmarkCount indicates missing or unreadable bookmark data.
 
 Close the source profile and run `omaspaces-chromium export-history DIR OUTPUT.json` with its profile directory and a new filename. The launcher streams the SQLite JSON result to disk. Each row contains URL, title, visit and typed counts, and the original Chromium timestamp as a decimal string. Hidden entries, non-web URLs and individual visit records are excluded. This exports a URL summary. Import into the browser's native history service remains open. The Arch sqlite package supplies the read-only CLI.
+
+### Measuring concurrent work
+
+Run `ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium` for a stock control including 100 handoffs and 100 paired four-tab snapshot reads. Use `chromium/resources.sh /usr/lib/chromium/chromium` separately to measure switching, background reads and memory recovery over four minutes. Omit the browser argument to exercise the local downstream. Both use a disposable profile on a virtual output. See [measurements and limitations](../docs/CHROMIUM.md#concurrent-task-reads-and-explicit-return).

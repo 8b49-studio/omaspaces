@@ -26,6 +26,10 @@ for i in {1..100}; do
 done
 export SWAYSOCK="$tmp/sway-ipc.$UID.$compositor.sock" WAYLAND_DISPLAY=wayland-1
 [[ -S $SWAYSOCK && -S $tmp/$WAYLAND_DISPLAY ]] || { cat "$tmp/compositor.log"; exit 1; }
+if [[ ${CHROMIUM_RESOURCES:-0} == 1 ]]; then
+  "${OMA_METRICS_PYTHON:-/usr/bin/python3}" tests/chromium_resources.py
+  exit 0
+fi
 if [[ ${CHROMIUM_PROBE:-0} == 1 ]]; then
   if [[ ${OMA_CHECK_LAUNCHER:-0} == 1 ]]; then python3 tests/chromium_window.py; fi
   python3 tests/chromium_probe.py
@@ -40,7 +44,7 @@ for i in {1..100}; do
 done
 sleep .4
 if [[ ${RESOURCES:-0} == 1 ]]; then
-  python3 tests/resources.py "$browser"
+  "${OMA_METRICS_PYTHON:-/usr/bin/python3}" tests/resources.py "$browser"
   exit 0
 fi
 python3 tests/profiles.py

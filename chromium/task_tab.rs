@@ -1,14 +1,39 @@
 // A task keeps the same target and session while ownership changes.
 use serde_json::{Value, json};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 type Reply = Result<Value, String>;
 pub type Transport<'a> = dyn FnMut(&str, Value, &str) -> Reply + 'a;
 
+// Wait on the client thread. The controller must remain free to process the return.
+#[derive(Clone, Default)]
+pub struct ControlWait(Arc<(Mutex<Option<bool>>, Condvar)>);
+
+impl ControlWait {
+    fn complete(&self, returned: bool) {
+        let (state, wake) = &*self.0;
+        *state.lock().unwrap() = Some(returned);
+        wake.notify_all();
+    }
+
+    pub fn wait(&self, timeout: Duration) -> Result<(), &'static str> {
+        let (state, wake) = &*self.0;
+        let (outcome, _) = wake
+            .wait_timeout_while(state.lock().unwrap(), timeout, |result| result.is_none())
+            .unwrap();
+        match *outcome {
+            Some(true) => Ok(()),
+            Some(false) => Err("Task closed"),
+            None => Err("Still under human control"),
+        }
+    }
+}
+
 pub struct TaskTab {
     target: String,
     session: String,
-    human: bool,
+    human: Option<ControlWait>,
 }
 
 impl TaskTab {
@@ -34,7 +59,7 @@ impl TaskTab {
             Ok(session) => Ok(Self {
                 target: id.into(),
                 session,
-                human: false,
+                human: None,
             }),
             Err(error) => {
                 let _ = send("Target.closeTarget", json!({"targetId":id}), "");
@@ -44,25 +69,37 @@ impl TaskTab {
     }
 
     pub fn agent(&self, send: &mut Transport, method: &str, params: Value) -> Reply {
-        if self.human {
+        send(method, params, self.agent_session()?)
+    }
+
+    pub(crate) fn agent_session(&self) -> Result<&str, String> {
+        if self.human.is_some() {
             return Err("Under human control".into());
         }
-        send(method, params, &self.session)
+        Ok(&self.session)
+    }
+
+    pub fn control_wait(&self) -> ControlWait {
+        self.human.clone().unwrap_or_else(|| {
+            let ready = ControlWait::default();
+            ready.complete(true);
+            ready
+        })
     }
 
     pub fn hand_off(&mut self, send: &mut Transport) -> Result<(), String> {
-        self.human = true;
+        self.human.get_or_insert_with(ControlWait::default);
         send("Target.activateTarget", json!({"targetId":self.target}), "")?;
         self.wait_visibility(send, "visible")
     }
 
     // Only the explicit return command may release a human-owned target.
     pub fn return_control(&mut self, send: &mut Transport) -> Result<(), String> {
-        if !self.human {
+        if self.human.is_none() {
             return Err("Already under agent control".into());
         }
         self.wait_visibility(send, "hidden")?;
-        self.human = false;
+        self.human.take().unwrap().complete(true);
         Ok(())
     }
 
@@ -85,10 +122,18 @@ impl TaskTab {
     }
 
     pub fn close(&self, send: &mut Transport) -> Reply {
-        if self.human {
+        if self.human.is_some() {
             return Err("Under human control".into());
         }
         send("Target.closeTarget", json!({"targetId":self.target}), "")
+    }
+}
+
+impl Drop for TaskTab {
+    fn drop(&mut self) {
+        if let Some(wait) = &self.human {
+            wait.complete(false);
+        }
     }
 }
 
@@ -101,17 +146,45 @@ mod tests {
         let mut tab = TaskTab {
             target: "t".into(),
             session: "s".into(),
-            human: false,
+            human: None,
         };
         let mut lost = |_: &str, _: Value, _: &str| Err("Target closed".to_string());
         assert!(tab.hand_off(&mut lost).is_err());
+        let waiting = tab.control_wait();
         assert!(tab.return_control(&mut lost).is_err());
+        assert_eq!(
+            waiting.wait(Duration::ZERO),
+            Err("Still under human control")
+        );
         let mut never = |_: &str, _: Value, _: &str| panic!("Unexpected dispatch");
         assert!(
             tab.agent(&mut never, "Input.insertText", json!({}))
                 .is_err()
         );
         assert!(tab.close(&mut never).is_err());
+        drop(tab);
+        assert_eq!(waiting.wait(Duration::ZERO), Err("Task closed"));
+    }
+
+    #[test]
+    fn only_explicit_return_wakes_the_current_waiters() {
+        let mut tab = TaskTab {
+            target: "t".into(),
+            session: "s".into(),
+            human: None,
+        };
+        tab.control_wait().wait(Duration::ZERO).unwrap();
+        let mut visible = |_: &str, _: Value, _: &str| Ok(json!({"result":{"value":"visible"}}));
+        let mut hidden = |_: &str, _: Value, _: &str| Ok(json!({"result":{"value":"hidden"}}));
+        tab.hand_off(&mut visible).unwrap();
+        let wait = tab.control_wait();
+        let worker = std::thread::spawn(move || wait.wait(Duration::from_secs(2)));
+        let second = tab.control_wait();
+        tab.return_control(&mut hidden).unwrap();
+        tab.hand_off(&mut visible).unwrap();
+        worker.join().unwrap().unwrap();
+        second.wait(Duration::ZERO).unwrap();
+        assert!(tab.control_wait().wait(Duration::ZERO).is_err());
     }
 
     #[test]

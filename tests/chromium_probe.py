@@ -61,6 +61,10 @@ def pair(delay=False, direct=False):
             proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=60 if count else 20)
             assert proc.returncode == 0, proc.stderr[-1000:]
             rows = list(map(json.loads, proc.stdout.splitlines()))
+            if "OMA_READ_ROUNDS" in env:
+                reads = rows.pop()
+                assert len(reads["sequential_us"]) == len(reads["parallel_us"]) == int(env.pop("OMA_READ_ROUNDS"))
+                print(json.dumps(reads), flush=True)
             if count:
                 report = rows.pop()
                 assert report["handoffs"] == len(report["activation_us"]) == count
@@ -82,3 +86,4 @@ for index in range(int(os.getenv("ROUNDS", 1))):
     else:
         pair("OMA_PROBE_DELAY" in os.environ, direct=True)
     os.environ.pop("OMA_HANDOFF_ROUNDS", None)
+    os.environ.pop("OMA_READ_ROUNDS", None)

@@ -118,3 +118,24 @@ The [Rust tab controller](../chromium/task_tab.rs) creates a hidden target and k
 The [stock Chromium 159 control](chromium-handoff.jsonl) ran 100 alternating handoffs across two background targets on an isolated Wayland output during a concurrent build. Each iteration checked that the selected task rejected a write, that the other task could still take a snapshot, and that agent close and reload calls stayed blocked after switching back to the original foreground tab. Explicit handback restored access to the same page marker. All 100 cycles passed. Activation to document visibility took 5.533 ms median, 9.936 ms nearest-rank p95 and 15.707 ms maximum. This measures a CDP visibility signal. It excludes screen presentation and human response time.
 
 Run `ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium` for the control. The check runs 100 cycles on the first fresh launch only. Run without the executable argument for the downstream build. The experiment drives the return action programmatically. Native task buttons, takeover during navigation, client reconnect, crash recovery and the full waitForControl contract still need downstream validation.
+
+### Concurrent task reads and explicit return
+
+The [Rust pipe](../chromium/pipe.rs) sends each snapshot stage to up to four independent task sessions before waiting for replies. It restores request order, checks document IDs around the text read and rejects the whole batch when a target is under human control. Input dispatch remains sequential. A client can wait on a per-handoff condition variable on its own thread. A timeout leaves ownership unchanged. An explicit return after the tab is hidden wakes all current waiters. Dropping the controller cancels outstanding waits. Every subsequent agent call still checks current ownership.
+
+[Two stock Chromium trials](chromium-reads.jsonl) each alternated the order of 100 paired reads of four different hidden markers. The median for all four snapshots dropped from 2.284 to 0.725 ms and nearest-rank p95 from 4.697 to 1.720 ms. Batching won 195 of 200 pairs. The second trial also checked the wait condition before and after each of 100 explicit returns across two tabs. All passed. These are controller tests on tiny local pages. The installed browser and JS client do not yet use this downstream controller.
+
+### Tab scaling and recovery
+
+Run `chromium/resources.sh /usr/lib/chromium/chromium` for the control or omit the path for the locally built browser. This needs Sway and system Python with psutil. The local packaging check also saves the downstream run to `$OMA_BUILD_ROOT/tabs-downstream.jsonl` after packaging. For a smoke test only, set `OMA_IDLE_SECONDS=1`.
+
+The [stock control](chromium-tabs.jsonl) used Chromium 159 on private Wayland during a concurrent build. Each tab contained one button. Each sample followed 60 seconds of idle time. Each multi-tab stage activated 100 targets in rotation and measured time to visible document state over CDP. The original tab then stayed visible through 50 single reads, 200 sequential reads and 200 pipelined reads of hidden tabs. A visibility change or a mismatched marker fails the run.
+
+| Tabs | Processes | PSS MiB | Switch median ms | Switch p95 ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 10 | 361 | — | — |
+| 8 | 17 | 449 | 4.665 | 7.169 |
+| 32 | 41 | 632 | 3.493 | 6.017 |
+| 1 after closing 31 | 10 | 417 | — | — |
+
+The process count returned to baseline and PSS fell by 215 MiB. The remaining 56 MiB above initial PSS warrants repeated cycles before drawing conclusions about retention. CPU seconds sum surviving processes at each sample. They exclude exited renderers. The virtual compositor logged a transient GPU command buffer failure, so this run cannot establish hardware presentation speed. Repeat on the linked downstream and on representative sites.

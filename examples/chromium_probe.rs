@@ -1,7 +1,7 @@
 // Transport experiment only. No CEF client, agent task controller or installed profile.
 use serde_json::{Value, json};
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::BufReader,
     process::{Command, Stdio},
     sync::OnceLock,
     time::Instant,
@@ -9,6 +9,8 @@ use std::{
 
 #[path = "../src/page.rs"]
 mod page;
+#[path = "../chromium/pipe.rs"]
+mod pipe;
 #[path = "../chromium/task_tab.rs"]
 mod task_tab;
 use task_tab::TaskTab;
@@ -47,32 +49,11 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
             .unwrap(),
     );
     let child = &mut browser.0;
-    let mut out = child.stdin.take().unwrap();
-    let mut input = BufReader::new(child.stdout.take().unwrap());
-    let mut seq = 0;
-    let mut send = |method: &str, params: Value, session: &str| -> Result<Value, String> {
-        seq += 1;
-        let mut req = json!({"id":seq,"method":method,"params":params});
-        if !session.is_empty() {
-            req["sessionId"] = json!(session);
-        }
-        write!(out, "{req}\0").map_err(|e| e.to_string())?;
-        loop {
-            let mut line = Vec::new();
-            if input.read_until(0, &mut line).map_err(|e| e.to_string())? == 0 {
-                return Err("Chromium exited".into());
-            }
-            line.pop();
-            let reply: Value = serde_json::from_slice(&line).map_err(|e| e.to_string())?;
-            if reply["id"] != seq {
-                continue;
-            }
-            if !reply["error"].is_null() {
-                return Err(reply["error"].to_string());
-            }
-            return Ok(reply["result"].clone());
-        }
-    };
+    let mut pipe = pipe::Pipe::new(
+        BufReader::new(child.stdout.take().unwrap()),
+        child.stdin.take().unwrap(),
+    );
+    let mut send = |method: &str, params: Value, session: &str| pipe.send(method, params, session);
     let version = send("Browser.getVersion", json!({}), "").unwrap();
     let first = loop {
         let targets = send("Target.getTargets", json!({}), "").unwrap();
@@ -171,7 +152,14 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
             count.parse().unwrap(),
         );
     }
-    send("Browser.close", json!({}), "").unwrap();
+    if let Ok(rounds) = std::env::var("OMA_READ_ROUNDS") {
+        reads(
+            &mut pipe,
+            front["sessionId"].as_str().unwrap(),
+            rounds.parse().unwrap(),
+        );
+    }
+    pipe.send("Browser.close", json!({}), "").unwrap();
     assert!(child.wait().unwrap().success());
 }
 
@@ -194,6 +182,7 @@ fn handoffs(send: &mut task_tab::Transport, home: &Value, front: &str, count: us
         let start = Instant::now();
         tabs[i].hand_off(send).unwrap();
         samples.push(start.elapsed().as_micros());
+        let waiting = tabs[i].control_wait();
         let blocked = tabs[i].agent(
             send,
             "Runtime.evaluate",
@@ -211,7 +200,12 @@ fn handoffs(send: &mut task_tab::Transport, home: &Value, front: &str, count: us
         send("Target.activateTarget", json!({"targetId":home}), "").unwrap();
         assert!(tabs[i].close(send).is_err());
         assert!(tabs[i].agent(send, "Page.reload", json!({})).is_err());
+        assert_eq!(
+            waiting.wait(std::time::Duration::ZERO),
+            Err("Still under human control")
+        );
         tabs[i].return_control(send).unwrap();
+        waiting.wait(std::time::Duration::ZERO).unwrap();
         let visible = send(
             "Runtime.evaluate",
             json!({"expression":"document.visibilityState"}),
@@ -225,4 +219,64 @@ fn handoffs(send: &mut task_tab::Transport, home: &Value, front: &str, count: us
         tab.close(send).unwrap();
     }
     println!("{}", json!({"handoffs":count, "activation_us":samples}));
+}
+
+fn reads<R: std::io::BufRead, W: std::io::Write>(
+    pipe: &mut pipe::Pipe<R, W>,
+    home: &str,
+    rounds: usize,
+) {
+    let mut tabs = Vec::new();
+    let mut expected = Vec::new();
+    for i in 0..4 {
+        let mut send = |m: &str, p, s: &str| pipe.send(m, p, s);
+        let tab = TaskTab::create(&mut send).unwrap();
+        let marker = format!("task-{i}");
+        let state = tab.agent(&mut send,"Runtime.evaluate",json!({"expression":format!("document.body.innerText='{marker}';document.visibilityState")})).unwrap();
+        assert_eq!(state["result"]["value"], "hidden");
+        expected.push(marker);
+        tabs.push(tab);
+    }
+    let mut samples = [Vec::new(), Vec::new()];
+    for i in 0..rounds {
+        for j in [i % 2, 1 - i % 2] {
+            let start = Instant::now();
+            let result: Vec<String> = if j == 0 {
+                tabs.iter()
+                    .map(|tab| {
+                        page::run(&json!({"op":"snapshot"}), |method, params| {
+                            tab.agent(&mut |m, p, s| pipe.send(m, p, s), method, params)
+                        })
+                        .unwrap()
+                        .as_str()
+                        .unwrap()
+                        .to_string()
+                    })
+                    .collect()
+            } else {
+                pipe.snapshots(&tabs).unwrap()
+            };
+            samples[j].push(start.elapsed().as_micros());
+            assert_eq!(result, expected);
+        }
+        assert_eq!(
+            pipe.send(
+                "Runtime.evaluate",
+                json!({"expression":"document.visibilityState"}),
+                home
+            )
+            .unwrap()["result"]["value"],
+            "visible"
+        );
+    }
+    tabs[0].hand_off(&mut |m, p, s| pipe.send(m, p, s)).unwrap();
+    assert_eq!(pipe.snapshots(&tabs).unwrap_err(), "Under human control");
+    // End the disposable run with the human-owned tab untouched.
+    for tab in &tabs[1..] {
+        tab.close(&mut |m, p, s| pipe.send(m, p, s)).unwrap();
+    }
+    println!(
+        "{}",
+        json!({"sequential_us":samples[0],"parallel_us":samples[1]})
+    );
 }
