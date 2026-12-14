@@ -38,3 +38,24 @@ CHROMIUM_PROBE=1 ROUNDS=30 tests/headless.sh
 2. Have the user test manual sign-in, MFA, restart and sign-out on Google and representative work sites. [Google may reject automated or embedded browsers](https://support.google.com/accounts/answer/7675428?hl=en). A full build alone cannot guarantee successful sign-in. [Chrome Sync is restricted](https://blog.chromium.org/2021/01/limiting-private-api-availability-in.html). OAuth for a desktop integration does not create Google website cookies.
 3. Exercise ordinary browsing for a week including extensions, meetings, downloads, uploads, popups, clipboard, IME, video, sleep and crash recovery. Check bookmarks and history survive package upgrades.
 4. Repeat the [original acceptance tests](PLAN.md) on identical hardware and client paths. Include 100 handoffs, real foreground monitoring, 30 restart pairs, 32 tabs, p95 switch under 100 ms and idle memory recovery. Only then consider changing the default browser.
+
+## Chrome migration and extension compatibility
+
+Target the full browser build. The CEF preview does not have a migration wizard. Treat import as a one-time transfer to an independent local profile. Keep the source intact and avoid sharing a live user-data directory.
+
+### Implementations worth studying
+
+* [Brave's profile reader](https://github.com/brave/brave-core/blob/a16aa5b95e317e2562e365fba886fab75976a35e/common/importer/chrome_importer_utils.cc) enumerates profiles and filters extension IDs using preferences, store origin, type and enabled state. Its [installer](https://github.com/brave/brave-core/blob/a16aa5b95e317e2562e365fba886fab75976a35e/browser/importer/extensions_import_helpers.cc) handles store installation and separate local settings and IndexedDB transfer. These files carry MPL 2.0 notices.
+* BrowserOS has [Linux profile discovery](https://github.com/browseros-ai/BrowserOS/blob/43eee9472174ca070cab1213468455133779554a/packages/browseros/chromium_patches/chrome/browser/importer/importer_list.cc), a [store ID reader](https://github.com/browseros-ai/BrowserOS/blob/43eee9472174ca070cab1213468455133779554a/packages/browseros/chromium_patches/chrome/utility/importer/browseros/chrome_extensions_importer.cc) and [installation callbacks](https://github.com/browseros-ai/BrowserOS/blob/43eee9472174ca070cab1213468455133779554a/packages/browseros/chromium_patches/chrome/browser/importer/profile_writer.cc). The repository has an AGPLv3 root license. Both projects are design references. No implementation was copied.
+* [Vivaldi](https://help.vivaldi.com/desktop/appearance-customization/extensions/) offers both import and ordinary Chrome Web Store installs. [Edge](https://learn.microsoft.com/en-us/microsoft-edge/extensions/) documents API differences, particularly identity and payments. Test the store and each important add-on on the actual distribution.
+
+### Proposed first-run and Settings flow
+
+1. List Chrome and Chromium profiles by name. Let users choose the source, new destination and categories. Load extension details on demand. Keep this work off the normal startup path.
+2. Preview bookmarks, history, open tab URLs and eligible store extensions. Show disabled, managed, unpacked or unsupported items separately. Leave open tabs unloaded until selected. Use the native profile writer, with duplicate detection for a resumed transfer.
+3. Reinstall selected store items by ID using normal browser consent and update handling. Track progress per item, retry only failed items and preserve user choices. Reapply toolbar pins after a successful install. Offer supported extension-specific settings transfer separately. Do not assume that sign-in, a password vault, native messaging hosts or synced state travel with the extension. Use supported password import and let the user handle sign-in.
+4. Verify the source is unchanged, profile isolation, cancel/resume, duplicate-free reruns, missing store items, popup UI, service workers, extension options, keyboard shortcuts, updates and persistence across two restarts. Measure time to first usable tab separately from download completion. Keep the default browser unchanged during import.
+
+### Reproducible baseline
+
+Run `python3 tests/chromium_extensions.py` on Arch Chromium. Version 159.0.8154.58 executed a local Manifest V3 content script in two disposable profiles. A control profile and a restart without the unpacked extension flag both returned the original page. This only tests the extension runtime. Store installs, automatic updates, real profile migration and the future branded build remain unverified.
