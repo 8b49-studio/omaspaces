@@ -1,5 +1,7 @@
 # OmaSpaces project plan
 
+For daily browser use, see the [full Chromium feasibility study](CHROMIUM.md). The installed preview still uses CEF.
+
 The user should browse normally, see which tab an agent controls, take over for an interaction and return the same document without losing progress. Keep the desktop window native on Wayland. Use a single warm engine for tasks on the same profile. No companion Chrome surface is part of the design.
 
 ## Available now

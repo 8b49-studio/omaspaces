@@ -26,6 +26,10 @@ for i in {1..100}; do
 done
 export SWAYSOCK="$tmp/sway-ipc.$UID.$compositor.sock" WAYLAND_DISPLAY=wayland-1
 [[ -S $SWAYSOCK && -S $tmp/$WAYLAND_DISPLAY ]] || { cat "$tmp/compositor.log"; exit 1; }
+if [[ ${CHROMIUM_PROBE:-0} == 1 ]]; then
+  python3 tests/chromium_probe.py
+  exit 0
+fi
 bin=${OMASPACES_BIN:-target/release/omaspaces}
 "$bin" &
 browser=$!

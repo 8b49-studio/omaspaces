@@ -1,0 +1,52 @@
+"""Run the Rust page driver against two real full Chromium launches under private Sway."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+
+
+class Site(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        if self.path == "/home":
+            self.wfile.write(b'<title>OmaSpaces probe</title><body style="background:#111c18;color:#8CD3CB;display:grid;place-items:center;font:20px monospace">OmaSpaces / Chromium test</body>')
+        else:
+            self.wfile.write(b"""<input aria-label="City"><button>Verify</button><output></output>
+<script>
+document.querySelector("output").textContent = [localStorage.receipt || "-", document.cookie.slice(8) || "-", document.visibilityState].join("|")
+document.querySelector("button").onclick = e => {
+  const token = location.search.slice(1)
+  if (!e.isTrusted || document.querySelector("input").value !== token) return
+  localStorage.receipt = token
+  document.cookie = "receipt=" + token + "; Max-Age=300; Path=/"
+  document.body.textContent = "Trusted-" + token + "-" + document.visibilityState
+}
+</script>""")
+
+
+site = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+threading.Thread(target=site.serve_forever, daemon=True).start()
+outputs = json.loads(subprocess.check_output(["swaymsg", "-t", "get_outputs"]))
+assert len(outputs) == 1 and outputs[0]["name"] == "HEADLESS-1"
+binary = Path.cwd() / "target/release/examples/chromium_probe"
+assert binary.is_file()
+for _ in range(int(os.getenv("ROUNDS", 1))):
+    with tempfile.TemporaryDirectory() as folder:
+        prior = "-"
+        for stage in ("fresh", "restart"):
+            cmd = [binary, folder, f"http://127.0.0.1:{site.server_port}", prior]
+            proc = subprocess.run(cmd, text=True, capture_output=True, timeout=20)
+            assert proc.returncode == 0, proc.stderr[-1000:]
+            rows = list(map(json.loads, proc.stdout.splitlines()))
+            assert len(rows) == 2
+            prior = rows[-1]["token"]
+            print(json.dumps(dict(stage=stage, product=rows[0]["product"], first_ms=rows[0]["ms"],
+                                  warm_ms=rows[1]["ms"])), flush=True)
