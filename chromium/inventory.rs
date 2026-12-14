@@ -115,6 +115,12 @@ pub fn extensions(profile: &Path) -> io::Result<Vec<Value>> {
     Ok(found.into_values().collect())
 }
 
+pub fn store_name(row: &Value) -> Option<&str> {
+    let name = row["name"].as_str()?.trim();
+    (row["source"] == "store" && !name.is_empty() && !store_id(name) && !name.starts_with("__MSG_"))
+        .then_some(name)
+}
+
 // The picker needs only names and store links. Storage conflicts belong to the detailed report.
 pub fn reinstall_options(source: &Path, destination: &Path) -> io::Result<Vec<Value>> {
     let installed = extensions(destination)?;
@@ -124,16 +130,11 @@ pub fn reinstall_options(source: &Path, destination: &Path) -> io::Result<Vec<Va
         .collect();
     let mut options = Vec::new();
     for row in extensions(source)? {
-        let Some(name) = row["name"].as_str().map(str::trim) else {
+        let Some(name) = store_name(&row) else {
             continue;
         };
         let id = row["id"].as_str().unwrap();
-        if row["source"] == "store"
-            && !ids.contains(id)
-            && !name.is_empty()
-            && !store_id(name)
-            && !name.starts_with("__MSG_")
-        {
+        if !ids.contains(id) {
             options.push(json!({"name": name, "id": id, "disabled": row["disabled"]}));
         }
     }

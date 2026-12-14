@@ -316,3 +316,26 @@ raised PSS to 355 MiB. Finishing all tasks returned the process count from
 16 to 12 with 313 MiB PSS. PSS is rounded and varies with shared mappings.
 CPU seconds cover processes alive at each sample. This is a functional
 baseline during compilation, not a steady-state memory or latency guarantee.
+
+### Extension queue
+
+[Ego Lite onboarding](https://www.egolite.ai/document/en/docs/quick-start)
+advertises working extensions after import. It does not specify how the
+browser reinstalls them. OmaSpaces uses a [saved selection](../chromium/README.md#extension-queue)
+and checks both profiles before requesting installation. An offline
+[launcher test](../tests/chromium_reinstall.py) opens a real stock Chromium
+target in an isolated profile, verifies the store URL and checks that opening
+a page does not mark the extension installed. Resume and completion use
+synthetic destination records. Status reflects saved preferences, not an
+extension health check.
+
+The [Linux startup patch](../chromium/reinstall_patch.py) calls Chromium's
+WebstoreInstallWithPrompt for one extension at a time. It checks the active
+profile and live registry, rejects apps, themes and shared modules, and
+stops on cancellation, failure or window loss. A later invocation recomputes
+the missing entries. The Chromium 159 installer and startup translation
+units compiled independently with the downstream Ninja flags. Linking and
+live store acceptance remain open. Verify two store extensions, cancel the
+second prompt, restart, resume only the missing item, then confirm both
+extensions actually run and no prompts repeat. Check source-disabled items
+separately. No automatic migration of disabled state or local storage is claimed.

@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 from profile_settings import apply_settings
+from reinstall_patch import apply_reinstall
 
 
 def replace(path, before, after, count=1):
@@ -16,6 +17,7 @@ def replace(path, before, after, count=1):
 def apply(root):
     chrome = root / "chrome"
     apply_settings(chrome)
+    apply_reinstall(chrome)
     replace(root / "base/version_info/nix/version_extra_utils.cc",
             'return "chromium-browser.desktop";', 'return "omaspaces-chromium.desktop";')
     replace(chrome / "browser/ui/startup/startup_browser_creator_impl.cc",

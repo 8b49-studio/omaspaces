@@ -50,8 +50,8 @@ const section = document.createElement('section')
 section.id = 'extensions'
 save.after(section)
 line(section, 'h2', say('Extensions to reinstall', 'Rozszerzenia do ponownej instalacji'))
-line(section, 'small', say('Select names to see store links. Nothing installs automatically.',
-  'Zaznacz nazwy, aby wyświetlić linki do sklepu. Instalacja jest ręczna.'))
+line(section, 'small', say('Select names to save a list or see store links. Install manually.',
+  'Zaznacz nazwy, by zapisać listę lub zobaczyć linki do sklepu. Instalacja jest ręczna.'))
 const addons = line(section, 'div', '')
 addons.id = 'addons'
 const review = line(section, 'div', '')
@@ -60,7 +60,19 @@ const names = new Map(plan.extensions.map(row => [row.id, row.name]))
 mountExtensionPicker(addons, plan.extensions, ids => {
   review.replaceChildren()
   if (!ids.length) return
-  line(review, 'h3', say('Review in Chrome Web Store', 'Sprawdź w Chrome Web Store'))
+  const actions = line(review, 'div', '')
+  actions.style.cssText = 'grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:.6rem'
+  line(actions, 'h3', 'Chrome Web Store')
+  const download = line(actions, 'button', say('Save list (JSON)', 'Zapisz listę (JSON)'))
+  download.style.padding = '.2rem .55rem'
+  download.onclick = () => {
+    const link = document.createElement('a')
+    link.download = 'omaspaces-extensions.json'
+    const json = JSON.stringify({version:1, extensions:ids})
+    link.href = URL.createObjectURL(new Blob([json], {type:'application/json'}))
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
   for (const id of ids) {
     const link = line(review, 'a', names.get(id))
     link.href = 'https://chromewebstore.google.com/detail/' + id

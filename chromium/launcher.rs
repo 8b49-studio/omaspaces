@@ -11,6 +11,7 @@ mod checkpoints;
 mod extension_plan;
 mod history;
 mod inventory;
+mod reinstall;
 mod session;
 mod transfer;
 use std::{env, fs, io, os::unix::process::CommandExt, path::PathBuf, process::Command};
@@ -286,6 +287,52 @@ fn main() -> io::Result<()> {
             println!("{}", inventory::inspect(&path)?);
             return Ok(());
         }
+        Some("restore-extensions") => {
+            if env::var("OMASPACES_PROFILE").is_err() {
+                return Err(io::Error::other(
+                    "set OMASPACES_PROFILE to the destination name",
+                ));
+            }
+            let source = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
+            let selection = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
+            let mode = args.next().unwrap_or_else(|| "--status".into());
+            if args.next().is_some()
+                || !matches!(mode.as_str(), "--status" | "--store" | "--prompt")
+            {
+                return Err(io::Error::other(
+                    "expected restore-extensions SOURCE FILE [--status|--store|--prompt]",
+                ));
+            }
+            let destination = config
+                .join("omaspaces-chromium")
+                .join(&name)
+                .join("Default");
+            let rows = reinstall::inspect(&source, &destination, &selection)?;
+            let pending: Vec<_> = rows
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|row| row["status"] == "pending")
+                .filter_map(|row| row["id"].as_str())
+                .collect();
+            println!("{}", serde_json::json!({"profile":name, "extensions":rows}));
+            if mode == "--status" || pending.is_empty() {
+                return Ok(());
+            }
+            cmd.arg("--profile-directory=Default");
+            if mode == "--store" {
+                cmd.arg(format!(
+                    "https://chromewebstore.google.com/detail/{}",
+                    pending[0]
+                ));
+            } else {
+                cmd.arg(format!(
+                    "--omaspaces-install-extensions={}",
+                    pending.join(",")
+                ))
+                .arg("chrome://extensions/");
+            }
+        }
         Some("store") => {
             let id = args.next().unwrap_or_default();
             if !inventory::store_id(&id) {
@@ -333,7 +380,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, session-status DIR, inspect-tabs DIR, pick-tabs DIR, inspect-urls FILE, pick-urls FILE, plan-migration SOURCE DEST [--urls FILE], inspect-extension-data SOURCE DEST, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, session-status DIR, inspect-tabs DIR, pick-tabs DIR, inspect-urls FILE, pick-urls FILE, plan-migration SOURCE DEST [--urls FILE], inspect-extension-data SOURCE DEST, restore-extensions SOURCE FILE [--status|--store|--prompt], store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }

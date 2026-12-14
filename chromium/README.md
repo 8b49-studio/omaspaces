@@ -260,3 +260,32 @@ The tab download works with `task import-tabs`. For an exported list, add
 `--urls FILE` to the preview and use `task import-urls` with that file.
 The preview does not write to either profile. Native Settings integration
 and a combined import action are pending.
+
+### Extension queue
+
+In the transfer preview, select extensions and choose **Save list (JSON)**.
+Store links open in the browser viewing the preview. To target a specific
+OmaSpaces profile, use the saved selection with the launcher instead.
+
+```sh
+export OMASPACES_PROFILE=work
+selection="$HOME/Downloads/omaspaces-extensions.json"
+"$launcher" restore-extensions "$source_profile" "$selection"
+"$launcher" restore-extensions "$source_profile" "$selection" --store
+```
+
+The default command only reports status. The destination is the Default
+directory under the named OmaSpaces root. Use the same destination when
+generating the preview. The selection records IDs in order, without binding
+them to paths or versions. The launcher checks the source again. Missing,
+ineligible or repeated IDs invalidate the request. The store command opens
+one pending listing. Confirm installation in the browser, close it to flush
+preferences and repeat. Installed, disabled and conflicting entries are
+skipped. A completed queue does not launch a browser.
+
+With a downstream binary rebuilt **after** applying the extension patch, use
+`--prompt` instead of `--store` to request consecutive native installation
+dialogs. Start with the destination closed. Stock and older builds ignore
+the native switch and can only show the extensions manager. Recheck status
+after closing the browser. A disabled source item explicitly selected for
+reinstallation may start enabled. No extension settings are copied.
