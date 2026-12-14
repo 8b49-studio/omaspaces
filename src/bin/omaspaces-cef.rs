@@ -13,6 +13,8 @@ use std::{
 };
 #[path = "../page.rs"]
 mod page;
+#[path = "../engine/preferences.rs"]
+mod preferences;
 #[path = "../engine/session.rs"]
 mod session;
 #[path = "../engine/theme.rs"]
@@ -182,6 +184,7 @@ fn main() {
         1
     );
     run_message_loop();
+    let _ = fs::remove_file(PathBuf::from(&socket).with_extension("waiting"));
     let _ = fs::remove_file(socket);
     APP.with_borrow_mut(|app| *app = None);
     shutdown();

@@ -172,6 +172,10 @@ fn action(id: i32) {
                 input.select_all(0);
             }
             4 => app.toggle(),
+            12..=18 => app.configure(id),
+            11 => {
+                let _ = app.waiting();
+            }
             5 | 6 => {
                 let keys: Vec<_> = app.tabs.keys().copied().collect();
                 let index = keys.iter().position(|k| *k == key).unwrap();
@@ -194,7 +198,10 @@ fn action(id: i32) {
                         let query =
                             CefString::from(&uriencode(Some(&CefString::from(url.as_str())), 1))
                                 .to_string();
-                        format!("https://duckduckgo.com/?q={query}")
+                        format!(
+                            "{}{query}",
+                            preferences::ENGINES[app.controls.prefs.engine].1
+                        )
                     } else {
                         format!("https://{url}")
                     }
@@ -286,6 +293,13 @@ pub struct Controls {
     pub window: Window,
     pub deck: Panel,
     pub input: Textfield,
+    pub prefs: preferences::Preferences,
+    pub settings_open: bool,
+    settings: Vec<Panel>,
+    options: Vec<(i32, LabelButton)>,
+    body: Panel,
+    sidebar: Panel,
+    side_layout: BoxLayout,
     strip: Panel,
     strip_layout: BoxLayout,
     profile: String,
@@ -323,15 +337,61 @@ impl Controls {
         nav.add_child_view(Some(&mut View::from(&input)));
         h.set_flex_for_view(Some(&mut View::from(&input)), 1);
         let control = button(&nav, "Return to agent", 4, 0);
+        let mut arrows = arrows;
+        let gear = button(&nav, "⚙", 12, 0);
+        gear.set_tooltip_text(Some(&CefString::from("Settings · Ctrl ,")));
+        gear.set_accessible_name(Some(&CefString::from("Settings")));
+        arrows.push(gear);
+        let mut settings = Vec::new();
+        let mut options = Vec::new();
+        for (section, items) in [
+            ("Settings", vec![(11, "Next waiting task"), (12, "Done")]),
+            ("Appearance", vec![(13, "Tabs")]),
+            (
+                "Search engine",
+                vec![(14, "DuckDuckGo"), (15, "Google"), (16, "Bing")],
+            ),
+            (
+                "On startup",
+                vec![(17, "New tab"), (18, "Use current page")],
+            ),
+        ] {
+            let (line, _) = row(win);
+            let heading = button(&line, section, 0, 0);
+            heading.set_minimum_size(Some(&Size {
+                width: 148,
+                height: 32,
+            }));
+            heading.set_focusable(0);
+            options.push((0, heading));
+            for (id, name) in items {
+                options.push((id, button(&line, &format!(" {name} "), id, 0)));
+            }
+            settings.push(line);
+        }
+        let (body, body_layout) = row(win);
+        layout.set_flex_for_view(Some(&mut View::from(&body)), 1);
+        let sidebar = panel_create(None).unwrap();
+        let side_layout = sidebar
+            .set_to_box_layout(Some(&BoxLayoutSettings {
+                cross_axis_alignment: AxisAlignment::STRETCH,
+                between_child_spacing: 4,
+                ..Default::default()
+            }))
+            .unwrap();
+        body.add_child_view(Some(&mut View::from(&sidebar)));
         let deck = panel_create(None).unwrap();
         deck.set_to_fill_layout();
-        win.add_child_view(Some(&mut View::from(&deck)));
-        layout.set_flex_for_view(Some(&mut View::from(&deck)), 1);
+        body.add_child_view(Some(&mut View::from(&deck)));
+        body_layout.set_flex_for_view(Some(&mut View::from(&deck)), 1);
         for (id, k, shift) in [
             (1, 84, 0),
             (2, 87, 0),
             (3, 76, 0),
             (4, 82, 1),
+            (11, 66, 1),
+            (12, 188, 0),
+            (13, 69, 1),
             (5, 9, 0),
             (6, 9, 1),
             (9, 82, 0),
@@ -343,6 +403,13 @@ impl Controls {
         let title = format!("OmaSpaces · {}", env::var("OMASPACES_PROFILE").unwrap());
         win.set_title(Some(&CefString::from(title.as_str())));
         let mut controls = Self {
+            prefs: preferences::Preferences::load(),
+            settings_open: false,
+            settings,
+            options,
+            body,
+            sidebar,
+            side_layout,
             nav,
             arrows,
             palette,
@@ -375,6 +442,51 @@ impl Controls {
         self.decorate(&self.control, true);
         self.control
             .set_tooltip_text(Some(&CefString::from("Switch control · Ctrl Shift R")));
+        self.apply_preferences();
+    }
+    pub fn apply_preferences(&self) {
+        let p = self.palette;
+        self.body.set_background_color(p.panel);
+        self.sidebar.set_background_color(p.top);
+        self.sidebar.set_visible(self.prefs.vertical as i32);
+        self.strip.set_visible((!self.prefs.vertical) as i32);
+        let engine = preferences::ENGINES[self.prefs.engine].0;
+        self.input.set_placeholder_text(Some(&CefString::from(
+            format!("Search {engine} or enter a URL").as_str(),
+        )));
+        for line in &self.settings {
+            line.set_background_color(p.top);
+            line.set_visible(self.settings_open as i32);
+        }
+        for (id, b) in &self.options {
+            let selected = match id {
+                13 => self.prefs.vertical,
+                14..=16 => self.prefs.engine == (*id - 14) as usize,
+                17 => self.prefs.startup.is_none(),
+                18 => self.prefs.startup.is_some(),
+                _ => false,
+            };
+            self.decorate(b, selected);
+            if *id == 13 {
+                b.set_tooltip_text(Some(&CefString::from("Switch tab layout · Ctrl Shift E")));
+            }
+            if *id == 0 {
+                b.set_enabled_text_colors(p.highlight)
+            } else if *id == 13 {
+                b.set_text(Some(&CefString::from(if self.prefs.vertical {
+                    " Tabs: Vertical "
+                } else {
+                    " Tabs: Horizontal "
+                })));
+            } else if *id == 18 {
+                b.set_tooltip_text(Some(&CefString::from(
+                    self.prefs
+                        .startup
+                        .as_deref()
+                        .unwrap_or("Choose a regular web page"),
+                )));
+            }
+        }
         *self.cache.borrow_mut() = Default::default();
     }
     fn decorate(&self, b: &LabelButton, selected: bool) {
@@ -387,7 +499,13 @@ impl Controls {
         b.set_background_color(if selected { p.accent } else { p.top });
         b.set_enabled_text_colors(if selected { p.ink } else { p.fg });
     }
-    pub fn draw(&self, tabs: &BTreeMap<u64, Tab>, active: u64, mode: &str) {
+    pub fn draw(
+        &self,
+        tabs: &BTreeMap<u64, Tab>,
+        display: &dyn Fn(u64) -> Option<String>,
+        active: u64,
+        mode: &str,
+    ) {
         let tab = &tabs[&active];
         let busy = mode == "Take control" || mode == "Restore";
         self.input.set_read_only(busy as i32);
@@ -400,7 +518,18 @@ impl Controls {
                 })))
         }
         let width = self.window.size().width;
-        let capacity = ((width - 390) / 156).clamp(1, 5) as usize;
+        let vertical = self.prefs.vertical;
+        if self.settings_open {
+            for (_, b) in self.options.iter().filter(|(id, _)| *id == 18) {
+                b.set_enabled((tab.task == 0 && preferences::web_url(&tab.url)) as i32)
+            }
+        }
+        let capacity = if vertical {
+            ((self.window.size().height - if self.settings_open { 450 } else { 320 }) / 40)
+                .clamp(1, 32) as usize
+        } else {
+            ((width - 390) / 156).clamp(1, 5) as usize
+        };
         let extra = tabs.len() > capacity;
         let start = tabs
             .keys()
@@ -419,6 +548,8 @@ impl Controls {
                 } else {
                     &t.title
                 };
+                let alias = display(t.task);
+                let title = alias.as_ref().unwrap_or(title);
                 let icon = if t.task != 0 {
                     "◆".into()
                 } else {
@@ -461,17 +592,23 @@ impl Controls {
             }
             return;
         }
+        let (strip, layout) = if vertical {
+            (&self.sidebar, &self.side_layout)
+        } else {
+            (&self.strip, &self.strip_layout)
+        };
         self.strip.remove_all_child_views();
+        self.sidebar.remove_all_child_views();
         let add = |text: &str, id, key, hint: &str| {
-            let b = button(&self.strip, text, id, key);
+            let b = button(strip, text, id, key);
             self.decorate(&b, key == active);
             b.set_tooltip_text(Some(&CefString::from(hint)));
             b
         };
         let p = self.palette;
-        if width >= 540 {
+        if vertical || width >= 540 {
             let brand = add(
-                if width >= 750 {
+                if vertical || width >= 750 {
                     " ◈ OmaSpaces "
                 } else {
                     "◈"
@@ -480,6 +617,12 @@ impl Controls {
                 0,
                 "OmaSpaces · New tab",
             );
+            if vertical {
+                brand.set_minimum_size(Some(&Size {
+                    width: 166,
+                    height: 34,
+                }));
+            }
             brand.set_font_list(Some(&CefString::from("monospace, Bold 15px")));
             brand.set_enabled_text_colors(p.highlight);
         }
@@ -497,22 +640,32 @@ impl Controls {
             ("×", 2, "Close active tab · Ctrl W"),
             ("+", 1, "New tab · Ctrl T"),
         ] {
+            let text = if !vertical {
+                text
+            } else if id == 2 {
+                "×  Close tab"
+            } else {
+                "+  New tab"
+            };
             let b = add(text, id, 0, hint);
-            b.set_font_list(Some(&CefString::from("monospace, 18px")));
+            b.set_font_list(Some(&CefString::from(if vertical {
+                "monospace, 13px"
+            } else {
+                "monospace, 18px"
+            })));
             b.set_enabled_text_colors(p.highlight);
         }
         let spacer = panel_create(None).unwrap();
-        self.strip.add_child_view(Some(&mut View::from(&spacer)));
+        strip.add_child_view(Some(&mut View::from(&spacer)));
         spacer.set_background_color(p.top);
-        self.strip_layout
-            .set_flex_for_view(Some(&mut View::from(&spacer)), 1);
-        if width >= 640 {
+        layout.set_flex_for_view(Some(&mut View::from(&spacer)), 1);
+        if vertical || width >= 640 {
             let label = format!(" ◉  {} ", self.profile.chars().take(12).collect::<String>());
             let profile = add(
                 &label,
-                3,
+                12,
                 0,
-                &format!("Profile {} · Focus address", self.profile),
+                &format!("Profile {} · Settings", self.profile),
             );
             profile.set_background_color(p.panel);
             profile.set_enabled_text_colors(p.sun);

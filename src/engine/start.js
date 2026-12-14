@@ -1,9 +1,15 @@
 
+let search
+window.omaSearch=([name,url])=>{
+  search=url
+  document.querySelector('input').placeholder='Search '+name+' or enter a URL'
+}
+window.omaSearch(SEARCH_ENGINE)
 document.querySelector('form').onsubmit=e=>{
   e.preventDefault()
   const q=document.querySelector('input').value.trim()
   if(!q)return
-  location.href=/^https?:\/\//i.test(q)?q:/^(localhost([:/]|$)|[^\s]+\.[^\s]+)/.test(q)?'https://'+q:'https://duckduckgo.com/?q='+encodeURIComponent(q)
+  location.href=/^https?:\/\//i.test(q)?q:/^(localhost([:/]|$)|[^\s]+\.[^\s]+)/.test(q)?'https://'+q:search+encodeURIComponent(q)
 }
 function paint(colors){
   const [bg,panel,fg,accent,hi,sun]=colors

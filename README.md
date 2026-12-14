@@ -19,7 +19,39 @@ Use Ctrl+L for the address bar, Ctrl+T for a new tab and Ctrl+W to close a tab. 
 
 The tab strip shows a profile indicator on the right, numbered regular tabs and a diamond for agent tabs. The highlighted control shows who owns the current task. **Agent · Take** gives you control. **You · Return** hands it back. The layout reduces the number of visible tabs as the window narrows. Use the chevrons to reach hidden tabs.
 
-The native toolbar and local new-tab landscape follow `$XDG_STATE_HOME/omarchy/current/theme/colors.toml` (default base `~/.local/state`). The browser checks the palette every two seconds and uses the system monospace family. There is no theme hook to install. New tabs load no remote assets. Submitting a search in either field sends the query to DuckDuckGo. Use an explicit HTTP or HTTPS URL for local services.
+The native toolbar and local new-tab landscape follow `$XDG_STATE_HOME/omarchy/current/theme/colors.toml` (default base `~/.local/state`). The browser checks the palette every two seconds and uses the system monospace family. There is no theme hook to install. New tabs load no remote assets. Submitting a search in either field sends the query to the selected provider (DuckDuckGo by default). Use an explicit HTTP or HTTPS URL for local services.
+
+### Settings and tasks
+
+Click the gear or profile badge, or press Ctrl+, to open settings. Ctrl+Shift+E switches between a left sidebar and a horizontal tab strip. Choose DuckDuckGo, Google or Bing for both search fields. Under **On startup**, select a new tab or save the current regular HTTP(S) page. An explicit launch URL takes precedence. These preferences stay in the local profile. Google Search does not connect a Google account or enable Chrome Sync.
+
+Run these commands against a running profile. Set `OMASPACES_PROFILE` consistently in each terminal.
+
+```sh
+omaspaces settings
+omaspaces tabs vertical
+omaspaces tabs horizontal
+id=$(omaspaces new "Research")
+omaspaces rename "$id" "My reading list"
+omaspaces list
+omaspaces show "$id" p1
+```
+
+CLI-created tasks are durable and start under agent control. Renaming changes the display label, leaving script lookup intact. Use **Next waiting task**, Ctrl+Shift+B or `omaspaces waiting` to cycle through human-controlled tasks. Showing a task does not transfer control. `omaspaces focus` activates the existing window or launches the profile. On Hyprland these explicit commands can focus a window.
+
+### Optional Omarchy bar widget
+
+The [widget](plugin/omaspaces.tasks) follows one local profile. It reads a count from `$XDG_RUNTIME_DIR/omaspaces-PROFILE.waiting` on change. It runs no polling process. Click the indicator to show the next waiting task or open the profile when idle. After an abnormal browser exit the last count can remain until relaunch.
+
+```sh
+omarchy plugin validate plugin/omaspaces.tasks
+cp -R plugin/omaspaces.tasks ~/.config/omarchy/plugins/
+omarchy-shell shell rescanPlugins
+omarchy plugin enable omaspaces.tasks --after omarchy.agents
+omarchy bar set omaspaces.tasks profile personal
+```
+
+For an existing installation copy the contents into its existing folder. Disable with `omarchy plugin disable omaspaces.tasks`. The browser works independently of the widget.
 
 ### Agent example
 

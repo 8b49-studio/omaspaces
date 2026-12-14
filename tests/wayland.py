@@ -142,6 +142,8 @@ def run(root, previous, old=None):
 import assert from 'node:assert/strict'
 const [saved] = await listTaskSpaces()
 assert.equal(saved.attached,false)
+assert.equal(saved.name,"Test")
+assert.equal(saved.displayName,"Desktop alias")
 assert.deepEqual(saved.labels,['p1','p2'])
 await assert.rejects(useTaskSpace({old}),/closed or unknown/)
 const t=await reattachTaskSpace(saved.spaceId)
@@ -190,6 +192,27 @@ await assert.rejects(t.page('p1').snapshot(), /Human has control/)
 await assert.rejects(t.waitForControl({{timeout:40}}), /Still under human control/)
 const other = await createTaskSpace("Independent")
 await other.finish({{keep:[]}})
+""")
+        def cli(*args):
+            return json.loads(command("env", f"OMASPACES_PROFILE={profile}", binary, *args))
+
+        status = sock.with_suffix(".waiting")
+        assert status.read_text() == "1"
+        assert cli("rename", task, "Desktop alias")
+        if screen:
+            assert cli("show", task, "p2") == int(task)
+            assert cli("waiting") == int(task)
+        other = cli("new")
+        listing = cli("list")
+        assert listing[0]["name"] == "Test" and listing[0]["displayName"] == "Desktop alias"
+        assert not listing[0]["agent"] and listing[1]["name"] == "Space 1"
+        if screen:
+            assert cli("show", str(other)) == other
+            assert cli("waiting") == int(task)
+        node(f"""
+import assert from 'node:assert/strict'
+await assert.rejects((await useTaskSpace({task})).page().snapshot(), /Human has control/)
+await (await useTaskSpace({other})).finish({{keep:[]}})
 """)
         print(json.dumps(dict(first_ms=first, warm_ms=elapsed, same_focus=focus)), flush=True)
         return previous, task

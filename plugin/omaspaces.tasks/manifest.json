@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "omaspaces.tasks",
+  "name": "OmaSpaces",
+  "version": "0.10.0",
+  "author": "OmaSpaces",
+  "license": "MIT",
+  "description": "Open the next browser task waiting for you",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "OmaSpaces",
+    "description": "Count handoffs in a local browser profile",
+    "category": "AI",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": { "profile": "personal" },
+    "schema": [
+      { "key": "profile", "type": "string", "label": "Browser profile", "defaultValue": "personal" }
+    ]
+  }
+}

@@ -8,6 +8,8 @@ enum Owner {
     Detached,
 }
 struct Space {
+    display: Option<String>,
+    selected: Option<u64>,
     name: String,
     owner: Owner,
     durable: bool,
@@ -30,6 +32,8 @@ impl Tab {
     }
 }
 pub struct Shell {
+    waiting_count: std::cell::Cell<Option<usize>>,
+    status_path: PathBuf,
     pub controls: Controls,
     pub tabs: BTreeMap<u64, Tab>,
     pub active: u64,
@@ -43,6 +47,9 @@ fn label(msg: &Value) -> &str {
 impl Shell {
     pub fn new(controls: Controls) -> Self {
         let mut s = Self {
+            waiting_count: Default::default(),
+            status_path: PathBuf::from(env::var_os("OMASPACES_SOCKET").unwrap())
+                .with_extension("waiting"),
             controls,
             tabs: BTreeMap::new(),
             active: 0,
@@ -62,6 +69,8 @@ impl Shell {
                     id,
                     Space {
                         name: entry["name"].as_str().unwrap().into(),
+                        display: entry["displayName"].as_str().map(str::to_owned),
+                        selected: None,
                         owner: Owner::Detached,
                         durable: true,
                         revision: 0,
@@ -77,7 +86,13 @@ impl Shell {
                 }
             }
         }
-        s.open(&env::var("OMASPACES_URL").unwrap());
+        let mut initial = env::var("OMASPACES_URL").unwrap();
+        if env::var("OMASPACES_DEFAULT_START").as_deref() == Ok("1")
+            && let Some(url) = s.controls.prefs.startup.clone()
+        {
+            initial = url;
+        }
+        s.open(&initial);
         s
     }
     fn alloc(&mut self) -> u64 {
@@ -96,7 +111,7 @@ impl Shell {
                     .filter(|t| t.task == *id)
                     .map(|t| json!({"label":t.label,"url":t.url}))
                     .collect();
-                json!({"name":s.name,"tabs":tabs})
+                json!({"name":s.name,"displayName":s.display,"tabs":tabs})
             })
             .collect();
         let tmp = root().join("tasks.new");
@@ -153,10 +168,53 @@ impl Shell {
             let html = json!(include_str!("start.html"));
             let js = format!(
                 "(()=>{{if(location.href!=='about:blank'||document.body.hasChildNodes())return;document.title='New tab';document.body.innerHTML={html};{};window.omaRecolor=recolor}})()",
-                include_str!("start.js").replace("PALETTE", &self.controls.palette.colors())
+                include_str!("start.js")
+                    .replace("PALETTE", &self.controls.palette.colors())
+                    .replace(
+                        "SEARCH_ENGINE",
+                        &json!(preferences::ENGINES[self.controls.prefs.engine]).to_string()
+                    )
             );
             f.execute_java_script(Some(&CefString::from(js.as_str())), None, 0);
         }
+    }
+    pub fn configure(&mut self, id: i32) {
+        let t = &self.tabs[&self.active];
+        let mut prefs = self.controls.prefs.clone();
+        match id {
+            12 => self.controls.settings_open = !self.controls.settings_open,
+            13 => prefs.vertical = !prefs.vertical,
+            14..=16 => prefs.engine = (id - 14) as usize,
+            17 => prefs.startup = None,
+            18 if t.task == 0 && preferences::web_url(&t.url) => {
+                prefs.startup = Some(t.url.clone())
+            }
+            _ => return,
+        }
+        if id != 12 {
+            if let Err(e) = prefs.save() {
+                eprintln!("Cannot save preferences: {e}");
+                return;
+            }
+            self.controls.prefs = prefs;
+        }
+        self.controls.apply_preferences();
+        if matches!(id, 14..=16) {
+            for t in self
+                .tabs
+                .values()
+                .filter(|t| t.task == 0 && t.url == "about:blank")
+            {
+                if let Some(f) = t.browser().and_then(|b| b.main_frame()) {
+                    let js = format!(
+                        "if(location.href==='about:blank')window.omaSearch?.({})",
+                        json!(preferences::ENGINES[self.controls.prefs.engine])
+                    );
+                    f.execute_java_script(Some(&CefString::from(js.as_str())), None, 0);
+                }
+            }
+        }
+        self.refresh();
     }
     pub fn retheme(&mut self, p: theme::Palette) {
         self.controls.style(p);
@@ -188,6 +246,9 @@ impl Shell {
             old.set_visible(0)
         }
         self.active = key;
+        if let Some(space) = self.spaces.get_mut(&self.tabs[&key].task) {
+            space.selected = Some(key)
+        }
         let v = self.tabs[&key].view.as_ref().unwrap();
         v.set_visible(1);
         self.controls.deck.layout();
@@ -207,10 +268,21 @@ impl Shell {
         }
     }
     pub fn refresh(&self) {
+        let count = self
+            .spaces
+            .values()
+            .filter(|space| space.owner == Owner::Human)
+            .count();
+        if self.waiting_count.get() != Some(count)
+            && fs::write(&self.status_path, count.to_string()).is_ok()
+        {
+            self.waiting_count.set(Some(count));
+        }
         if let Some(t) = self.tabs.get(&self.active) {
             let owner = self.spaces.get(&t.task).map(|s| s.owner);
             self.controls.draw(
                 &self.tabs,
+                &|id| self.spaces.get(&id).and_then(|s| s.display.clone()),
                 self.active,
                 match owner {
                     None => "",
@@ -345,6 +417,39 @@ impl Shell {
             .map(|s| s.owner)
             .ok_or("Task closed or unknown".into())
     }
+    fn show_task(&mut self, id: u64, label: Option<&str>) -> Answer {
+        let space = self.spaces.get(&id).ok_or("Task closed or unknown")?;
+        let key = match label {
+            Some(label) => self.find(id, label),
+            None => space
+                .selected
+                .filter(|k| self.tabs.contains_key(k))
+                .or_else(|| {
+                    self.tabs
+                        .iter()
+                        .find(|(_, t)| t.task == id)
+                        .map(|(&k, _)| k)
+                }),
+        }
+        .ok_or("Unknown page")?;
+        self.select(key);
+        self.controls.window.activate();
+        Ok(json!(id))
+    }
+    pub fn waiting(&mut self) -> Answer {
+        let current = self.tabs.get(&self.active).map_or(0, |t| t.task);
+        let mut ids = self
+            .spaces
+            .iter()
+            .filter(|(_, s)| s.owner == Owner::Human)
+            .map(|(&id, _)| id);
+        let id = ids
+            .clone()
+            .find(|id| *id > current)
+            .or_else(|| ids.next())
+            .ok_or("No task waiting")?;
+        self.show_task(id, None)
+    }
     pub fn command(&mut self, msg: &Value) -> Answer {
         let id = msg["id"].as_u64().unwrap_or(0);
         match msg["op"].as_str().unwrap_or("") {
@@ -352,13 +457,57 @@ impl Shell {
                 self.open(msg["arg"].as_str().unwrap_or("about:blank"));
                 self.controls.window.activate();
             }
+            "show" => return self.show_task(id, msg["label"].as_str()),
+            "waiting" => return self.waiting(),
+            "pid" => return Ok(json!(std::process::id())),
+            "focus" => self.controls.window.activate(),
+            "settings" => {
+                if !self.controls.settings_open {
+                    self.configure(12);
+                }
+                self.controls.window.activate();
+            }
+            "tabs" => {
+                let vertical = msg["vertical"].as_bool().ok_or("Missing tab layout")?;
+                if vertical != self.controls.prefs.vertical {
+                    self.configure(13);
+                }
+                if vertical != self.controls.prefs.vertical {
+                    return Err("Failed to save layout".into());
+                }
+            }
+            "rename" => {
+                let name = msg["name"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .ok_or("Missing display name")?;
+                let space = self.spaces.get_mut(&id).ok_or("Task closed or unknown")?;
+                space.display = Some(name.to_owned());
+                if space.durable {
+                    self.save()
+                }
+                self.refresh();
+            }
             "create" => {
                 let id = self.alloc();
                 let durable = msg["durable"] == true;
+                let name = msg["name"]
+                    .as_str()
+                    .filter(|n| !n.trim().is_empty())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| {
+                        (1..)
+                            .map(|i| format!("Space {i}"))
+                            .find(|name| self.spaces.values().all(|s| s.name != *name))
+                            .unwrap()
+                    });
                 self.spaces.insert(
                     id,
                     Space {
-                        name: msg["name"].as_str().unwrap_or("Task").into(),
+                        name,
+                        display: None,
+                        selected: None,
                         owner: Owner::Agent,
                         durable,
                         revision: 0,
@@ -377,7 +526,7 @@ impl Shell {
                     .iter()
                     .map(|(id, s)| {
                         json!({
-                        "spaceId":id,"name":s.name,"durable":s.durable,"labels":self.labels(*id),
+                        "spaceId":id,"name":s.name,"displayName":s.display.as_ref().unwrap_or(&s.name),"durable":s.durable,"labels":self.labels(*id),
                         "agent":s.owner==Owner::Agent,"attached":s.owner!=Owner::Detached
                         })
                     })
