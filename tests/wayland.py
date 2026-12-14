@@ -1,4 +1,4 @@
-"""Run a disposable native window on a silent Hyprland workspace."""
+"""Run a disposable Hyprland window, optionally visible on a named laptop output."""
 
 import json
 import os
@@ -73,20 +73,55 @@ def replay(root, start):
               flush=True)
 
 
+def check_theme(client, palette):
+    from io import BytesIO
+    from PIL import Image
+
+    def matches(top, background):
+        win = client()
+        assert win["monitor"] == screen_id
+        x, y = win["at"]
+        w, h = win["size"]
+        # Probe both native controls and document pixels without saving any images.
+        def sample(dx, dy):
+            data = sp.check_output(["grim", "-g", f"{x+dx},{y+dy} 3x3", "-"])
+            return Image.open(BytesIO(data)).convert("RGB").getpixel((1, 1))
+        return sample(3, 14) == top and sample(12, h-16) == background
+
+    screen_id = client()["monitor"]
+    until(lambda: matches((9, 15, 13), (17, 28, 24)))
+    palette.write_text('background = "#eff1f5"\nforeground = "#4c4f69"\ndarker_background = "#d7d8dc"\n')
+    until(lambda: matches((215, 216, 220), (239, 241, 245)))
+    print("Native toolbar and new tab changed together", flush=True)
+
+
 def run(root, previous, old=None):
     pidfile = root / "pid"
     pidfile.unlink(missing_ok=True)
     env = dict(XDG_DATA_HOME=root / "data", XDG_CACHE_HOME=root / "cache",
                OMASPACES_PROFILE=profile)
+    if os.getenv("CHECK_THEME"):
+        assert os.getenv("LAPTOP_OUTPUT") and not legacy
+        env["XDG_STATE_HOME"] = root / "state"
+        palette = root / "state/omarchy/current/theme/colors.toml"
+        palette.parent.mkdir(parents=True, exist_ok=True)
+        palette.write_text('background = "#111c18"\nforeground = "#c1c497"\ndarker_background = "#090f0d"\n')
     launcher = root / "launch"
     launcher.write_text("#!/bin/sh\necho $$ > " + str(pidfile) + "\nexec env " +
                         shlex.join([f"{k}={v}" for k, v in env.items()] + [binary]) +
                         f" >{root}/log 2>&1\n")
     launcher.chmod(0o700)
     before = json.loads(command("hyprctl", "activewindow", "-j")).get("address")
+    rules = f"workspace special:{profile} silent; no_initial_focus on"
+    screen = os.getenv("LAPTOP_OUTPUT")
+    if screen:
+        assert screen.startswith("eDP-")
+        monitor, = [m for m in json.loads(command("hyprctl", "monitors", "-j")) if m["name"] == screen]
+        workspace = monitor["activeWorkspace"]["id"]
+        assert workspace > 0
+        rules = f"monitor {screen}; workspace {workspace} silent; no_initial_focus on"
     start = time.monotonic()
-    command("hyprctl", "dispatch",
-            f"hl.dsp.exec_cmd('[workspace special:{profile} silent; no_initial_focus on] {launcher}')")
+    command("hyprctl", "dispatch", f"hl.dsp.exec_cmd('[{rules}] {launcher}')")
     pid = int(until(lambda: pidfile.exists() and pidfile.read_text().strip()))
     sock = Path(os.environ["XDG_RUNTIME_DIR"]) / f"omaspaces-{profile}.sock"
 
@@ -96,6 +131,10 @@ def run(root, previous, old=None):
 
     try:
         until(sock.exists)
+        if screen:
+            assert until(client)["monitor"] == monitor["id"]
+        if os.getenv("CHECK_THEME"):
+            return check_theme(client, palette)
         if legacy:
             return replay(root, start)
         if old:
@@ -140,7 +179,7 @@ console.log(t.spaceId)
             previous = token
         win = until(client)
         assert win["class"]=="omaspaces" and not win["xwayland"] and win["mapped"]
-        assert win["workspace"]["name"] == "special:" + profile
+        assert win["workspace"]["name"] == (str(workspace) if screen else "special:" + profile)
         focus = before == json.loads(command("hyprctl", "activewindow", "-j")).get("address")
         node(f"""
 import assert from 'node:assert/strict'
@@ -168,5 +207,5 @@ for _ in range(int(os.environ.get("ROUNDS", 1))):
     profile = "probe" + secrets.token_hex(5)
     with tempfile.TemporaryDirectory() as folder:
         receipt = run(Path(folder), "")
-        if not legacy:
+        if not legacy and not os.getenv("CHECK_THEME"):
             run(Path(folder), *receipt)

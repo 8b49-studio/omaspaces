@@ -1,0 +1,8 @@
+{"tabs": 1, "idle": {"processes": 9, "drm_kib": {"drm-memory-vram": 4904, "drm-memory-gtt": 6148, "drm-memory-cpu": 0}, "pss_mib": 265, "cpu_s": 0.78}}
+{"tabs": 8, "idle": {"processes": 16, "drm_kib": {"drm-memory-vram": 4904, "drm-memory-gtt": 6148, "drm-memory-cpu": 0}, "pss_mib": 390, "cpu_s": 2.16}}
+{"tabs": 8, "workers": 1, "ms": 23, "loaded": {"processes": 16, "drm_kib": {"drm-memory-vram": 4904, "drm-memory-gtt": 6148, "drm-memory-cpu": 0}, "pss_mib": 390, "cpu_s": 2.19}}
+{"tabs": 8, "workers": 4, "ms": 37, "loaded": {"processes": 16, "drm_kib": {"drm-memory-vram": 4904, "drm-memory-gtt": 6148, "drm-memory-cpu": 0}, "pss_mib": 390, "cpu_s": 2.32}}
+{"tabs": 32, "idle": {"processes": 40, "drm_kib": {"drm-memory-vram": 4904, "drm-memory-gtt": 6148, "drm-memory-cpu": 0}, "pss_mib": 609, "cpu_s": 4.29}}
+{"tabs": 32, "workers": 1, "ms": 20, "loaded": {"processes": 40, "drm_kib": {"drm-memory-vram": 4904, "drm-memory-gtt": 6148, "drm-memory-cpu": 0}, "pss_mib": 609, "cpu_s": 4.31}}
+{"tabs": 32, "workers": 4, "ms": 26, "loaded": {"processes": 40, "drm_kib": {"drm-memory-vram": 4904, "drm-memory-gtt": 6148, "drm-memory-cpu": 0}, "pss_mib": 609, "cpu_s": 4.41}}
+{"tabs": 1, "idle": {"processes": 9, "drm_kib": {"drm-memory-vram": 4904, "drm-memory-gtt": 6148, "drm-memory-cpu": 0}, "pss_mib": 308, "cpu_s": 3.31}}

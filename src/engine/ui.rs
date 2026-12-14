@@ -105,11 +105,23 @@ wrap_life_span_handler! {
         }
     }
 }
+wrap_load_handler! {
+    struct Loaded { key:u64, }
+    impl LoadHandler {
+        fn on_load_end(&self,_browser:Option<&mut Browser>,frame:Option<&mut Frame>,_status:i32){
+            if frame.is_some_and(|f| f.is_main()!=0 && CefString::from(&f.url()).to_string()=="about:blank"){
+                let key=self.key;
+                later(move |app| app.start_page(key));
+            }
+        }
+    }
+}
 wrap_client! {
     struct PageClient {
         key: u64,
     }
     impl Client {
+        fn load_handler(&self)->Option<LoadHandler>{ Some(Loaded::new(self.key)) }
         fn display_handler(&self) -> Option<DisplayHandler> {
             Some(Display::new(self.key))
         }
@@ -169,9 +181,23 @@ fn action(id: i32) {
             8 if input.is_read_only() == 0 => b.go_forward(),
             9 if input.is_read_only() == 0 => b.reload(),
             10 if input.is_read_only() == 0 => {
-                let mut url = CefString::from(&input.text()).to_string();
+                let mut url = CefString::from(&input.text()).to_string().trim().to_owned();
+                if url.is_empty() {
+                    return;
+                }
                 if !url.contains("://") && !url.starts_with("about:") {
-                    url = format!("https://{url}")
+                    url = if url.contains(char::is_whitespace)
+                        || !(url.contains('.')
+                            || url.starts_with("localhost")
+                            || url.starts_with('['))
+                    {
+                        let query =
+                            CefString::from(&uriencode(Some(&CefString::from(url.as_str())), 1))
+                                .to_string();
+                        format!("https://duckduckgo.com/?q={query}")
+                    } else {
+                        format!("https://{url}")
+                    }
                 }
                 if let Some(f) = b.main_frame() {
                     f.load_url(Some(&CefString::from(url.as_str())))
@@ -219,9 +245,10 @@ fn button(row: &Panel, title: &str, id: i32, key: u64) -> LabelButton {
     )
     .unwrap();
     b.set_accessible_name(Some(&CefString::from(title)));
+    b.set_horizontal_alignment(HorizontalAlignment::CENTER);
     b.set_minimum_size(Some(&Size {
         width: 34,
-        height: 30,
+        height: 32,
     }));
     b.set_maximum_size(Some(&Size {
         width: 185,
@@ -236,8 +263,8 @@ fn row(win: &Window) -> (Panel, BoxLayout) {
     let layout = p
         .set_to_box_layout(Some(&BoxLayoutSettings {
             horizontal: 1,
-            inside_border_horizontal_spacing: 6,
-            inside_border_vertical_spacing: 4,
+            inside_border_horizontal_spacing: 10,
+            inside_border_vertical_spacing: 6,
             between_child_spacing: 5,
             cross_axis_alignment: AxisAlignment::STRETCH,
             ..Default::default()
@@ -246,12 +273,27 @@ fn row(win: &Window) -> (Panel, BoxLayout) {
     win.add_child_view(Some(&mut View::from(&p)));
     (p, layout)
 }
+#[derive(Default)]
+struct StripState {
+    labels: Vec<(u64, String)>,
+    buttons: Vec<LabelButton>,
+    active: u64,
+    mode: String,
+    overflow: bool,
+    width: i32,
+}
 pub struct Controls {
     pub window: Window,
     pub deck: Panel,
     pub input: Textfield,
     strip: Panel,
+    strip_layout: BoxLayout,
+    profile: String,
     control: LabelButton,
+    nav: Panel,
+    arrows: Vec<LabelButton>,
+    pub palette: theme::Palette,
+    cache: RefCell<StripState>,
 }
 impl Controls {
     fn new(win: &Window) -> Self {
@@ -261,14 +303,23 @@ impl Controls {
                 ..Default::default()
             }))
             .unwrap();
-        let (strip, _) = row(win);
+        let (strip, strip_layout) = row(win);
         let (nav, h) = row(win);
-        for (id, text) in [(7, "←"), (8, "→"), (9, "Reload")] {
-            button(&nav, text, id, 0);
-        }
+        let arrows = [
+            (7, "←", "Back"),
+            (8, "→", "Forward"),
+            (9, "↻", "Reload · Ctrl R"),
+        ]
+        .map(|(id, text, hint)| {
+            let b = button(&nav, text, id, 0);
+            b.set_tooltip_text(Some(&CefString::from(hint)));
+            b.set_accessible_name(Some(&CefString::from(hint)));
+            b
+        })
+        .to_vec();
         let input = textfield_create(Some(&mut Address::new())).unwrap();
         input.set_accessible_name(Some(&CefString::from("Address")));
-        input.set_placeholder_text(Some(&CefString::from("Enter a web address")));
+        input.set_placeholder_text(Some(&CefString::from("Search DuckDuckGo or enter a URL")));
         nav.add_child_view(Some(&mut View::from(&input)));
         h.set_flex_for_view(Some(&mut View::from(&input)), 1);
         let control = button(&nav, "Return to agent", 4, 0);
@@ -287,13 +338,54 @@ impl Controls {
         ] {
             win.set_accelerator(id, k, shift, 1, 0, 1);
         }
-        Self {
+        let palette = theme::Palette::current();
+        theme::watch(palette);
+        let title = format!("OmaSpaces · {}", env::var("OMASPACES_PROFILE").unwrap());
+        win.set_title(Some(&CefString::from(title.as_str())));
+        let mut controls = Self {
+            nav,
+            arrows,
+            palette,
+            cache: RefCell::default(),
             window: win.clone(),
             deck,
             input,
             strip,
+            strip_layout,
+            profile: env::var("OMASPACES_PROFILE").unwrap(),
             control,
+        };
+        controls.style(palette);
+        controls
+    }
+    pub fn style(&mut self, p: theme::Palette) {
+        self.palette = p;
+        p.apply(&self.window);
+        self.strip.set_background_color(p.top);
+        self.nav.set_background_color(p.panel);
+        self.deck.set_background_color(p.bg);
+        self.input
+            .set_font_list(Some(&CefString::from("monospace, 14px")));
+        for b in &self.arrows {
+            self.decorate(b, false);
+            b.set_background_color(p.panel);
+            b.set_enabled_text_colors(p.highlight);
+            b.set_font_list(Some(&CefString::from("monospace, 19px")));
         }
+        self.decorate(&self.control, true);
+        self.control
+            .set_tooltip_text(Some(&CefString::from("Switch control · Ctrl Shift R")));
+        *self.cache.borrow_mut() = Default::default();
+    }
+    fn decorate(&self, b: &LabelButton, selected: bool) {
+        let p = self.palette;
+        b.set_font_list(Some(&CefString::from(if selected {
+            "monospace, Bold 13px"
+        } else {
+            "monospace, 13px"
+        })));
+        b.set_background_color(if selected { p.accent } else { p.top });
+        b.set_enabled_text_colors(if selected { p.ink } else { p.fg });
     }
     pub fn draw(&self, tabs: &BTreeMap<u64, Tab>, active: u64, mode: &str) {
         let tab = &tabs[&active];
@@ -307,45 +399,128 @@ impl Controls {
                     tab.url.as_str()
                 })))
         }
-        self.control.set_visible((!mode.is_empty()) as i32);
-        self.control.set_text(Some(&CefString::from(mode)));
-        self.control
-            .set_accessible_name(Some(&CefString::from(mode)));
-        self.strip.remove_all_child_views();
-        if tabs.len() > 5 {
-            button(&self.strip, "‹", 6, 0);
-        }
+        let width = self.window.size().width;
+        let capacity = ((width - 390) / 156).clamp(1, 5) as usize;
+        let extra = tabs.len() > capacity;
         let start = tabs
             .keys()
             .position(|k| *k == active)
             .unwrap()
-            .saturating_sub(2)
-            .min(tabs.len().saturating_sub(5));
-        for (&key, t) in tabs.iter().skip(start).take(5) {
-            let name = if t.title == "about:blank" || t.title.is_empty() {
-                &t.label
-            } else {
-                &t.title
+            .saturating_sub(capacity / 2)
+            .min(tabs.len().saturating_sub(capacity));
+        let labels: Vec<_> = tabs
+            .iter()
+            .enumerate()
+            .skip(start)
+            .take(capacity)
+            .map(|(index, (&key, t))| {
+                let title = if t.title == "about:blank" || t.title.is_empty() {
+                    &t.label
+                } else {
+                    &t.title
+                };
+                let icon = if t.task != 0 {
+                    "◆".into()
+                } else {
+                    format!("{:02}", index + 1)
+                };
+                let limit = if width < 580 { 8 } else { 13 };
+                (
+                    key,
+                    format!(
+                        " {icon}  {} ",
+                        title.chars().take(limit).collect::<String>()
+                    ),
+                )
+            })
+            .collect();
+        let mut cache = self.cache.borrow_mut();
+        let mode_changed = cache.mode != mode || cache.active == 0;
+        if mode_changed {
+            self.control.set_visible((!mode.is_empty()) as i32);
+            let status = match mode {
+                "Take control" => " ◆ Agent  ·  Take ",
+                "Return to agent" => " ◇ You  ·  Return ",
+                "Restore" => " ↻ Restore task ",
+                _ => "",
             };
-            let name = format!(
-                "{}{}",
-                if t.task != 0 { "◆ " } else { "" },
-                name.chars().take(17).collect::<String>()
-            );
-            let b = button(&self.strip, &name, 0, key);
-            if key == active {
-                b.set_background_color(0xff285680);
-                b.set_enabled_text_colors(0xffffffff)
+            self.control.set_text(Some(&CefString::from(status)));
+            self.control
+                .set_accessible_name(Some(&CefString::from(mode)));
+            cache.mode = mode.into();
+        }
+        if cache.labels == labels && cache.overflow == extra && cache.width == width {
+            if mode_changed {
+                self.window.layout();
             }
+            if cache.active != active {
+                for ((key, _), b) in labels.iter().zip(&cache.buttons) {
+                    self.decorate(b, *key == active);
+                }
+                cache.active = active;
+            }
+            return;
         }
-        if tabs.len() > 5 {
-            button(&self.strip, "›", 5, 0);
+        self.strip.remove_all_child_views();
+        let add = |text: &str, id, key, hint: &str| {
+            let b = button(&self.strip, text, id, key);
+            self.decorate(&b, key == active);
+            b.set_tooltip_text(Some(&CefString::from(hint)));
+            b
+        };
+        let p = self.palette;
+        if width >= 540 {
+            let brand = add(
+                if width >= 750 {
+                    " ◈ OmaSpaces "
+                } else {
+                    "◈"
+                },
+                1,
+                0,
+                "OmaSpaces · New tab",
+            );
+            brand.set_font_list(Some(&CefString::from("monospace, Bold 15px")));
+            brand.set_enabled_text_colors(p.highlight);
         }
-        button(&self.strip, "+", 1, 0);
-        button(&self.strip, "×", 2, 0);
-        let title = format!("OmaSpaces · {}", env::var("OMASPACES_PROFILE").unwrap());
-        self.window
-            .set_title(Some(&CefString::from(title.as_str())));
+        if extra {
+            add("‹", 6, 0, "Previous tab");
+        }
+        cache.buttons = labels
+            .iter()
+            .map(|(key, name)| add(name, 0, *key, &tabs[key].title))
+            .collect();
+        if extra {
+            add("›", 5, 0, "Next tab");
+        }
+        for (text, id, hint) in [
+            ("×", 2, "Close active tab · Ctrl W"),
+            ("+", 1, "New tab · Ctrl T"),
+        ] {
+            let b = add(text, id, 0, hint);
+            b.set_font_list(Some(&CefString::from("monospace, 18px")));
+            b.set_enabled_text_colors(p.highlight);
+        }
+        let spacer = panel_create(None).unwrap();
+        self.strip.add_child_view(Some(&mut View::from(&spacer)));
+        spacer.set_background_color(p.top);
+        self.strip_layout
+            .set_flex_for_view(Some(&mut View::from(&spacer)), 1);
+        if width >= 640 {
+            let label = format!(" ◉  {} ", self.profile.chars().take(12).collect::<String>());
+            let profile = add(
+                &label,
+                3,
+                0,
+                &format!("Profile {} · Focus address", self.profile),
+            );
+            profile.set_background_color(p.panel);
+            profile.set_enabled_text_colors(p.sun);
+        }
+        cache.labels = labels;
+        cache.active = active;
+        cache.overflow = extra;
+        cache.width = width;
         self.window.layout();
     }
 }
@@ -364,12 +539,19 @@ wrap_window_delegate! {
         fn window_runtime_style(&self) -> RuntimeStyle {
             RuntimeStyle::ALLOY
         }
+        fn on_window_bounds_changed(&self,_w:Option<&mut Window>,_bounds:Option<&Rect>){
+            later(|app|app.refresh());
+        }
+        fn on_theme_colors_changed(&self,_w:Option<&mut Window>,_chrome:i32){
+            later(|app|app.retheme(app.controls.palette));
+        }
         fn on_window_created(&self, window: Option<&mut Window>) {
             let win = window.unwrap();
             let _=WINDOW_START.set(std::time::Instant::now());
             let app = Shell::new(Controls::new(win));
             APP.with_borrow_mut(|s| *s = Some(app));
             win.show();
+            later(|app| app.retheme(app.controls.palette));
             let listener = UnixListener::bind(env::var("OMASPACES_SOCKET").unwrap()).unwrap();
             thread::spawn(move || {
                 for stream in listener.incoming().flatten() {

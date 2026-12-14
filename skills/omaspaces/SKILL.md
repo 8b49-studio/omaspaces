@@ -33,7 +33,7 @@ On a synthetic form, use `await page.fill("#name", "Sample")` and `await page.cl
 
 ## Control and recovery
 
-For user input, call `await task.handOff("form")` with the page label. Omitting the label selects `p1`. Ask the user to select **Return to agent** in the window. Resume only after `await task.waitForControl({timeout: 300000})` succeeds. A timeout leaves control with the user.
+For user input, call `await task.handOff("form")` with the page label. Omitting the label selects `p1`. Ask the user to select **You · Return** (Ctrl+Shift+R) in the window. Resume only after `await task.waitForControl({timeout: 300000})` succeeds. A timeout leaves control with the user.
 
 Pass `{timeout, signal}` as the final options object to limit a request in milliseconds or cancel it with an AbortController. Requests default to 30 seconds. Control waits default to five minutes. Both waits accept `interval` in milliseconds and poll every 100 ms by default. Cancellation stops the client waiting. An action may already have run. Check the page before trying again.
 

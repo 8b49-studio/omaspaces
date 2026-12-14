@@ -2,7 +2,19 @@
 
 The December 14 preview uses Rust, CEF 158.0.7, cef-rs 158.1.1 and Node 26 on x86_64 Omarchy. Measurements use release binaries, the performance power profile, warm OS caches and disposable data. Times are milliseconds. p95 uses nearest rank. The fixtures are local, with no account login.
 
-## M1 and M2 — startup and input
+## Omarchy toolbar build on the laptop
+
+The installed browser ran on a 2560×1600 internal panel at 160% under Hyprland. The main preview window occupied 800×974 logical pixels. The [visible switch test](omarchy-visible.jsonl) checked a page pixel after each of 32 keyboard switches between two warm tabs. Median was 71 ms and p95 was 98 ms, with a maximum of 107 ms. This includes process launch, focus checks, 25 ms of key pacing and screen capture. Two handoffs reached the expected pixels in 80 and 31 ms. Returning control through the shortcut and reading the document took 49 and 61 ms. This small handoff sample does not establish a p95. A separate disposable window changed from a dark to a light palette. Both the toolbar and new-tab pixels changed without relaunching the process.
+
+The [visible startup run](omarchy-hypr.jsonl) used 30 pairs with a separate preview window open. The first receipt took 512.5 ms median and 556 ms p95. After restart and reattachment it took 688 and 738 ms. Subsequent tasks took 53 and 59 ms. All 120 trusted receipts passed with cookie and localStorage checks. The foreground address differed in the first window and matched in the other 59. This test cannot attribute the focus change. The [archived workload](omarchy-replay.jsonl) passed 30 more pairs at 511/542 ms on launch and 137/149 ms warm. Visible tests wait for window discovery before issuing commands. Timings are not directly comparable to silent-workspace runs.
+
+A separate [resource run](omarchy-resources.jsonl) on private Sway used the themed new tab before the final toolbar layout changes. PSS after 60 seconds at 1, 8 and 32 tabs was 265, 390 and 609 MiB. Closing 31 tabs returned the process count from 40 to 9 and PSS to 308 MiB (+16%). The available DRM counters reported 4904 KiB VRAM and 6148 KiB GTT throughout. These are per-client allocations exposed through fdinfo, not total physical GPU usage. No explicit suspension comparison was made.
+
+For the visible checks set `LAPTOP_OUTPUT` to the internal connector and `OMASPACES_BIN` to the installed executable. Run `python3 tests/wayland.py` with `ROUNDS=30`, repeat with `REPLAY=1`, then run once with `CHECK_THEME=1` and replay disabled. For `python3 tests/visible.py`, use a dedicated focused `preview` profile with one new tab, no tasks and its browser PID in `PREVIEW_PID`. Leave the keyboard untouched while it runs.
+
+## Earlier preview measurements
+
+### M1 and M2 — startup and input
 
 [Native Hyprland samples](cef-hyprland.jsonl) alternate new and restarted profiles. In 30 pairs the first task took 472 median and 494 p95 on fresh profiles. Restart including reattachment and checking the saved second page took 471 and 500. The 60 subsequent tasks took 62 and 73. The foreground address matched before and after the background workload in all 60 windows. Intermediate focus events were not recorded. All 120 receipts required a trusted click and the correct unique input. The test resolved the field through its AX reference, checked persistent cookies and localStorage and rejected task IDs from the previous process. The window had the omaspaces app ID and ran without XWayland.
 
@@ -12,17 +24,17 @@ For a separate 30-call sample on an already loaded document, a fresh Rust RPC cl
 
 A first click is held until 300 ms after window creation to allow initial Wayland resizing. This is a startup workaround. A warm click has no such delay. The archived path-changing form exposed a separate lost-input case after navigation. A successful CDP dispatch alone did not establish that the button received the event. Explicit agent navigation between different paths on the same HTTP origin now stages a blank document for at least 34 ms. This may add a history entry and briefly display a blank tab. Query, fragment and cross-origin changes take the direct path. There is no automatic replay of clicks.
 
-## M3 — ownership and recovery
+### M3 — ownership and recovery
 
 [Control samples](cef-controls.jsonl) start with 100 alternating handoffs on two tasks in an isolated Sway session. Median and p95 were 16 and 21 for request to acknowledgement. From launching the keyboard shortcut to reading the correct document through another handle they were 65 and 66. The shortcut test includes 55 ms of deliberate input pacing. The first interval measures acknowledgement, not presentation. All 100 actions attempted during human control were rejected. A separate task remained readable throughout. Other checks covered timeout, cancellation of a selector wait, a stale AX node, interruption during a pending network response and closing a handed-over tab. A separate single renderer termination in a disposable instance changed the task ID, required reattachment and recovered the sample page. Unsaved input and script continuations are outside recovery.
 
-## M4 — tab and resource costs
+### M4 — tab and resource costs
 
 The last 64 [control rows](cef-controls.jsonl) time Ctrl+Tab or Ctrl+Shift+Tab to a matching pixel on two warm solid-color tabs. This includes wtype, 25 ms of input pacing and grim capture. Median and p95 were 48 and 50 at 100% and 49 and 103 at 150%. The latter misses the 100 ms p95 target. Another run reached 119. A separate check resized the output and round-tripped Unicode text through the address bar and clipboard. These are headless Wayland checks, not physical HiDPI or IME acceptance.
 
 [Resource samples](cef-resources.jsonl) came from the CEF preview after the tab close fix, before the final legacy navigation changes. The test used a blank regular tab and small data documents. After 60 seconds at each size, 1, 8 and 32 tabs used 333, 427 and 641 MiB of proportional memory across 9, 16 and 40 processes. One minute after closing 31 tabs, 9 processes remained at 386 MiB, 16% above baseline. A previous implementation left the renderers running. With 32 tabs, one worker read 50 snapshots in 19 ms and four workers read 200 in 25 ms over local sockets. CPU seconds sum the processes alive at each sample. Exited workers disappear from that sum. PSS varies when other processes share libraries. The test does not measure GPU memory or compare explicit tab suspension.
 
-## M5 — packaging and scope
+### M5 — packaging and scope
 
 The real user install passed startup and restart at 484/68 and 467/65 ms for first/next tasks on a disposable profile. The installed archive replay passed at 483/129 ms. The two-profile test started a second process tree on the same origin, verified both cookie and localStorage isolation, and forwarded a URL through a second invocation. A temporary prefix exercised installation, upgrade, rollback and removal. Local Arch packages passed a repeat-build byte comparison and a fakeroot pacman install, upgrade, downgrade and removal in an empty root with dependency checks skipped. This leaves clean-machine dependency resolution open. CEF license files and a generated Rust dependency inventory were present. Distribution still needs a review of the complete notices.
 

@@ -15,6 +15,8 @@ use std::{
 mod page;
 #[path = "../engine/session.rs"]
 mod session;
+#[path = "../engine/theme.rs"]
+mod theme;
 #[path = "../engine/ui.rs"]
 mod ui;
 use session::Shell;

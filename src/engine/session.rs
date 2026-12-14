@@ -144,6 +144,37 @@ impl Shell {
         self.controls.deck.layout();
         t.view = Some(view);
     }
+    pub fn start_page(&self, key: u64) {
+        if let Some(t) = self.tabs.get(&key)
+            && t.task == 0
+            && t.url == "about:blank"
+            && let Some(f) = t.browser().and_then(|b| b.main_frame())
+        {
+            let html = json!(include_str!("start.html"));
+            let js = format!(
+                "(()=>{{if(location.href!=='about:blank'||document.body.hasChildNodes())return;document.title='New tab';document.body.innerHTML={html};{};window.omaRecolor=recolor}})()",
+                include_str!("start.js").replace("PALETTE", &self.controls.palette.colors())
+            );
+            f.execute_java_script(Some(&CefString::from(js.as_str())), None, 0);
+        }
+    }
+    pub fn retheme(&mut self, p: theme::Palette) {
+        self.controls.style(p);
+        for t in self
+            .tabs
+            .values()
+            .filter(|t| t.task == 0 && t.url == "about:blank")
+        {
+            if let Some(f) = t.browser().and_then(|b| b.main_frame()) {
+                let js = format!(
+                    "if(location.href==='about:blank')window.omaRecolor?.({})",
+                    p.colors()
+                );
+                f.execute_java_script(Some(&CefString::from(js.as_str())), None, 0);
+            }
+        }
+        self.refresh()
+    }
     pub fn open(&mut self, url: &str) {
         let key = self.add(0, "New tab", url, false);
         self.select(key)

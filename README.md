@@ -15,6 +15,14 @@ cargo build --release --locked
 
 Use Ctrl+L for the address bar, Ctrl+T for a new tab and Ctrl+W to close a tab. Ctrl+Tab and Ctrl+Shift+Tab cycle through tabs. Ctrl+Shift+R switches control of the current task. The default profile is `personal`. Set `OMASPACES_PROFILE=demo` in both terminals for a separate persistent profile. A new profile starts empty. Other browsers' sessions stay separate.
 
+### Omarchy appearance
+
+The tab strip shows a profile indicator on the right, numbered regular tabs and a diamond for agent tabs. The highlighted control shows who owns the current task. **Agent · Take** gives you control. **You · Return** hands it back. The layout reduces the number of visible tabs as the window narrows. Use the chevrons to reach hidden tabs.
+
+The native toolbar and local new-tab landscape follow `$XDG_STATE_HOME/omarchy/current/theme/colors.toml` (default base `~/.local/state`). The browser checks the palette every two seconds and uses the system monospace family. There is no theme hook to install. New tabs load no remote assets. Submitting a search in either field sends the query to DuckDuckGo. Use an explicit HTTP or HTTPS URL for local services.
+
+### Agent example
+
 Leave the window open. In a second terminal run the following commands.
 
 ```sh
@@ -32,7 +40,7 @@ await task.finish({keep: []})
 JS
 ```
 
-Select **Return to agent** to resume. The tab stays under human control on timeout. See the [skill](skills/omaspaces/SKILL.md) for reuse from another command.
+Select **You · Return** to resume. The tab stays under human control on timeout. See the [skill](skills/omaspaces/SKILL.md) for reuse from another command.
 
 On a clean installation, run `./install.sh` to install both executables, notices and desktop entry under `~/.local`. The installer leaves existing Chrome controllers in place and exits if it finds the old panel or widget. Finish active tasks before retiring an older setup. The preview does not register itself as the default browser.
 
