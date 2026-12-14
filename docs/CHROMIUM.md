@@ -248,9 +248,13 @@ lets a cooperating extension migrate declared settings through its own
 runs a disposable unpacked extension, transfers a packet, exercises both
 conflict policies, restarts Chromium and verifies undo after a later edit.
 Run `python3 tests/chromium_preferences.py` with `OMA_CHROMIUM_BIN` set to the
-browser executable. This passed on stock Chromium 159.0.8154.58. The harness
-transports the packet. User-facing import, arbitrary third-party extensions,
-IndexedDB and signed-in sessions remain outside this test.
+browser executable. This passed on stock Chromium 159.0.8154.58. The [options panel](../chromium/preference-picker.mjs) provides a file
+transfer flow for participating extensions. The [MV3 UI test](../tests/chromium_preferences_ui.mjs)
+downloads a real packet, checks that undeclared values stay out, imports a
+subset, preserves an existing value, undoes the import, explicitly replaces a
+conflict and verifies the result in a new browser process. The UI test passed
+on stock Chromium 159. This does not cover arbitrary third-party extensions,
+IndexedDB or signed-in sessions.
 
 ### Session format and URL export
 
@@ -329,7 +333,17 @@ the source and destination before launching the named profile. The
 browser UI with synthetic profiles, then records the destination arguments.
 A separate virtual Wayland keyboard run with Zenity and stock Chromium 159
 verified the destination directory and store URL with external resolution
-blocked. Live installation and native Settings integration remain open. An offline
+blocked. Live installation remains open.
+
+The [native Settings handler](../chromium/profile_import.cc.inc) launches the
+source chooser from a regular named profile. It performs file checks and
+process startup off the UI thread. The handler compiled independently with
+the Chromium 159 build flags. The Settings proxy test covers duplicate clicks,
+failure and retry. The initial downstream build predates this action. Its
+exact earlier template is reported separately by the Settings test. After
+rebuilding, verify the row and its click on a disposable named profile.
+Confirm the destination and cancel without opening store tabs. A second
+Chromium profile within the same root must not route to Default. An offline
 [launcher test](../tests/chromium_reinstall.py) opens a real stock Chromium
 target in an isolated profile, verifies the store URL and checks that opening
 a page does not mark the extension installed. Resume and completion use
@@ -346,3 +360,20 @@ live store acceptance remain open. Verify two store extensions, cancel the
 second prompt, restart, resume only the missing item, then confirm both
 extensions actually run and no prompts repeat. Check source-disabled items
 separately. No automatic migration of disabled state or local storage is claimed.
+
+
+### Settings and preferences integration control
+
+A two-round stock Chromium 159.0.8154.58 check on isolated Wayland while
+compiling the browser returned the following task times in milliseconds.
+The first task includes browser startup. The warm task reuses that process.
+
+| Round | Fresh first | Fresh warm | Restart first | Restart warm |
+|---|---:|---:|---:|---:|
+| 1 | 1327 | 105 | 1147 | 74 |
+| 2 | 1167 | 82 | 1159 | 70 |
+
+Across 100 handoffs, median activation was 7.219 ms and p95 was 10.810 ms.
+Both fresh first tasks exceeded the one-second target. One warm task
+exceeded 100 ms. These are smoke results during a concurrent build.
+Use the separate 30-pair benchmark on the final browser for acceptance.

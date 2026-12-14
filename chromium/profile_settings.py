@@ -23,6 +23,33 @@ def apply_settings(chrome):
     ui = chrome / "browser/ui/webui/settings"
     people = chrome / "browser/resources/settings/people_page"
     ts = people / "people_page.ts"
+    insert(ts, "import {assert, assertNotReached} from 'chrome://resources/js/assert.js';",
+           "import {sendWithPromise} from 'chrome://resources/js/cr.js';", "import proxy")
+    handler = ui / "profile_info_handler.cc"
+    insert(handler, '#include "base/functional/bind.h"', """#include <unistd.h>
+#include "base/base_paths.h"
+#include "base/command_line.h"
+#include "base/environment.h"
+#include "base/files/file_util.h"
+#include "base/path_service.h"
+#include "base/process/kill.h"
+#include "base/process/launch.h"
+#include "base/task/thread_pool.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+""", "chooser dependencies")
+    insert(ui / "profile_info_handler.h",
+           "  void HandleGetProfileInfo(const base::ListValue& args);",
+           """  void HandleOmaImportExtensions(const base::ListValue& args);
+  void OnOmaChooserStarted(base::Value callback_id, bool started);""", "chooser declarations")
+    insert(handler, '  web_ui()->RegisterMessageCallback(\n      "getProfileInfo",',
+           """  web_ui()->RegisterMessageCallback(
+      "omaImportExtensions",
+      base::BindRepeating(&ProfileInfoHandler::HandleOmaImportExtensions,
+                          base::Unretained(this)));""", "chooser registration")
+    insert(handler, "void ProfileInfoHandler::HandleGetProfileInfo(const base::ListValue& args) {",
+           Path(__file__).with_name("profile_import.cc.inc").read_text(), "chooser implementation")
     insert(ui / "settings_ui.cc",
            "  AddSettingsPageUIHandler(std::make_unique<AppearanceHandler>(web_ui));",
            '  html_source->AddString("omaProfilePath", profile->GetPath().AsUTF8Unsafe());',

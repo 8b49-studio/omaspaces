@@ -17,3 +17,8 @@
         sub-label="Manage installed extensions or load an unpacked build in developer mode"
         @click="${this.openOmaExtensions_}" external>
     </cr-link-row>
+    <cr-link-row id="oma-import-extensions" label="Import extensions"
+        sub-label="Open the source profile chooser to import extensions into this profile"
+        aria-live="polite" aria-show-sublabel
+        @click="${this.importOmaExtensions_}">
+    </cr-link-row>

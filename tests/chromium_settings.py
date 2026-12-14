@@ -1,4 +1,5 @@
 """Verify the settings view in a disposable profile using Chromium's test pipe."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -31,7 +32,8 @@ def check(browser, profile):
           if (!CHECK_OMA) return 'stock';
           const row = page.querySelector('#oma-counts');
           if (!row || !page.querySelector('#oma-export') ||
-              !page.querySelector('#oma-addons')) return 'missing';
+              !page.querySelector('#oma-addons') ||
+              (CHECK_IMPORT && !page.querySelector('#oma-import-extensions'))) return 'missing';
           row.click();
           for (let j=0; j<100; j++) {
             await new Promise(resolve => setTimeout(resolve, 50));
@@ -57,7 +59,19 @@ def check(browser, profile):
         raise RuntimeError("The page kept changing during evaluation")
 
     expected = str(profile / "Default") if downstream else "stock"
-    result = evaluate(script.replace("CHECK_OMA", json.dumps(downstream)))
+    # The first Linux build was already compiling with the previous template.
+    # Require the import row for every other downstream template, including
+    # stand-alone binaries with no adjacent source tree.
+    require_import = downstream
+    if downstream:
+        tree = Path(os.environ["OMA_CHROMIUM_BIN"]).parent.parent.parent
+        template = tree / "chrome/browser/resources/settings/people_page/people_page.html.ts"
+        previous = "22dae2a8a1d77eaa1bf765e70f89948854bdded635afc9bc164c7227c0a11bcd"
+        if template.is_file() and hashlib.sha256(template.read_bytes()).hexdigest() == previous:
+            require_import = False
+            print("Earlier template: extension import row not covered by this build")
+    result = evaluate(script.replace("CHECK_OMA", json.dumps(downstream))
+                      .replace("CHECK_IMPORT", json.dumps(require_import)))
     assert result == expected, result
     call("Page.navigate", {"url": "chrome://bookmarks/"}, session)
     toolbar = find_element + """

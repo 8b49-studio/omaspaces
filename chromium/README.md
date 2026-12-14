@@ -64,6 +64,13 @@ Use `omaspaces-chromium store ID` to open a selected store listing for review. U
 
 The downstream patch targets the People page in Settings. It shows the current Chromium profile name and directory, provides a copy button and requests four category counts only when the user clicks Profile data. The bookmark transfer row opens the native bookmark manager, where wide windows show import and export buttons and narrow windows keep the menu. The extension row opens the native extensions manager. Neither row performs a full profile migration. The offline JSON commands above are separate.
 
+The **Import extensions** action starts the [source chooser](#extension-queue)
+for the current named OmaSpaces profile. The native handler takes the profile
+path from Chromium. It accepts only the Default directory in a launcher-managed
+root. Other profiles and missing helpers report an unavailable launcher.
+The picker requires Python and Zenity. It opens store listings for approval.
+Launching the helper does not establish that the user completed the import.
+
 Use tabs compact at startup for a collapsed vertical strip with hover expansion. Use tabs vertical to expand it or tabs horizontal to return to the tab bar. An ordinary launch leaves these layout preferences alone. The narrow-window design takes inspiration from BrowserOS Neo. No BrowserOS code or runtime is required.
 
 Run node chromium/check-settings.mjs with Node 26 to test the settings handlers with test proxies. The default downstream check also opens the actual Settings view, requests category counts, verifies the profile directory and tests all three tab preferences on a private Wayland output. A control binary checks the stock view only. The patch still needs a linked downstream run and a visual check at laptop scale.
@@ -228,7 +235,25 @@ await prefs.rollback(receipt) // only if the user requests undo
 Keep receipts on the destination. Undo in reverse order. A later edit to an
 imported value prevents undo from overwriting it. The adapter checks extension
 ID and schema version independently of the read-only installation report.
-OmaSpaces does not yet provide a transport or a Settings dialog for packets.
+For a ready-made options page, bundle [preference-picker.mjs](preference-picker.mjs)
+beside the adapter. Add a container with id `preferences` and initialize the
+picker from the extension's own module.
+
+```js
+import {extensionPreferences} from './extension-preferences.mjs'
+import {mountPreferencePicker} from './preference-picker.mjs'
+
+const settings = extensionPreferences(1, {theme: 'string', compact: 'boolean'})
+const unmount = mountPreferencePicker(document.querySelector('#preferences'), settings)
+```
+
+Export a JSON file in the source extension, then select that file in the
+destination extension. Review keys, deselect unwanted changes and apply.
+The panel keeps conflicting destination values unless you select overwrite.
+It lists key names and status. The file itself contains the declared values.
+Undo is available until the page is closed, reloaded or unmounted.
+Call `unmount()` when removing the panel. This workflow requires participation
+from the extension developer. It cannot import arbitrary extension databases.
 
 ### Profile transfer preview
 

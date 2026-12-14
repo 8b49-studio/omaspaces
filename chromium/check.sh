@@ -15,6 +15,7 @@ sha256sum "$OMA_CHROMIUM_BIN"
 cargo build --release --locked --example chromium_probe
 cargo build --manifest-path chromium/Cargo.toml --release --locked
 if [[ $# == 0 ]]; then
+  install -m755 chromium/choose-profile.py "$(dirname "$OMA_CHROMIUM_BIN")/choose-profile.py"
   install -m755 chromium/target/release/omaspaces-chromium "$(dirname "$OMA_CHROMIUM_BIN")/omaspaces-chromium"
 fi
 timeout 30 python3 tests/chromium_start.py
@@ -22,8 +23,11 @@ timeout 30 python3 tests/chromium_settings.py
 python3 tests/chromium_transfer.py
 python3 tests/chromium_sessions.py
 if [[ ${OMA_PICKER_TEST:-0} == 1 ]]; then
+  node chromium/check-settings.mjs
   CHROMIUM="$OMA_CHROMIUM_BIN" timeout 35 node tests/chromium_extension_picker.mjs
   timeout 35 node tests/chromium_migration.mjs
+  CHROMIUM="$OMA_CHROMIUM_BIN" timeout 35 node tests/chromium_preference_picker.mjs
+  timeout 40 node tests/chromium_preferences_ui.mjs
 fi
 timeout 30 python3 tests/chromium_history.py
 python3 tests/chromium_extensions.py
