@@ -14,6 +14,18 @@ fn request(args: &[String]) -> io::Result<Value> {
     };
     Ok(match args.as_slice() {
         ["import-tabs", name, profile, tokens @ ..] if !tokens.is_empty() => {
+            let saved: Vec<String>;
+            let selected;
+            let tokens = if let ["--selection", file] = tokens {
+                saved = serde_json::from_slice(&std::fs::read(file)?)?;
+                if saved.is_empty() {
+                    return Err(io::Error::other("Empty tab selection"));
+                }
+                selected = saved.iter().map(String::as_str).collect::<Vec<_>>();
+                &selected[..]
+            } else {
+                tokens
+            };
             let urls = crate::session::select(std::path::Path::new(profile), tokens)?;
             json!({"op":"importTabs","name":name,"urls":urls})
         }

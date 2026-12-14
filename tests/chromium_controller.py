@@ -67,17 +67,24 @@ await pending.waitForControl({timeout:5000})
                         assert command("list") == []
 
                         requests.clear()
-                        tokens = [preview[i]["token"] for i in (1, 0, 1)]
+                        tokens = [preview[i]["token"] for i in (0, 1, 0)]
                         args = ["import-tabs", "Selected", source, *tokens]
                         stale = subprocess.run([launcher, "task", *args, "stale"], env=env,
                                                capture_output=True, timeout=5)
                         assert stale.returncode and b"selection changed" in stale.stderr
                         assert command("list") == []
                         key = str(task(*args))
-                        assert key == str(task(*args))
+                        selection = root / "omaspaces-tabs.json"
+                        if os.getenv("OMA_PICKER_TEST") == "1":
+                            subprocess.run(["node", "tests/chromium_tab_picker.mjs", launcher, source, selection],
+                                           env=dict(env, CHROMIUM=env["OMA_CHROMIUM_BIN"]),
+                                           timeout=30, check=True)
+                        else:
+                            selection.write_text(json.dumps(tokens))
+                        assert key == str(task("import-tabs", "Selected", source, "--selection", selection))
                         assert task("pages", key) == ["p1", "p2"]
                         assert len(command("list")) == 1 and not requests
-                        assert task("snapshot", key, "p1") == "notes|hidden"
+                        assert task("snapshot", key, "p2") == "notes|hidden"
                         assert requests == ["/saved/notes"], requests
                     else:
                         saved, = command("list")
@@ -87,7 +94,7 @@ await pending.waitForControl({timeout:5000})
                         assert not command("list")[0]["attached"]
                         assert task("attach", key)
                         assert not requests
-                        assert task("snapshot", key, "p2") == "first|hidden"
+                        assert task("snapshot", key, "p1") == "first|hidden"
                         assert requests == ["/saved/first"], requests
                         assert task("finish", key)
                         assert {f: f.read_bytes() for f in (source / "Sessions").iterdir()} == original

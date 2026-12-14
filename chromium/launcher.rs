@@ -8,6 +8,7 @@ mod pipe;
 pub mod task_tab;
 static WINDOW_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 mod checkpoints;
+mod extension_plan;
 mod history;
 mod inventory;
 mod session;
@@ -186,12 +187,38 @@ fn main() -> io::Result<()> {
             println!("{}", inventory::preview(&dir, previous.as_deref())?);
             return Ok(());
         }
-        Some("inspect-tabs") => {
+        Some("inspect-extension-data") => {
+            let from = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
+            let to = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
+            if args.next().is_some() {
+                return Err(io::Error::other(
+                    "expected inspect-extension-data SOURCE DEST",
+                ));
+            }
+            println!("{}", extension_plan::inspect(&from, &to)?);
+            return Ok(());
+        }
+        Some(mode @ ("inspect-tabs" | "pick-tabs")) => {
             let path = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
             if args.next().is_some() {
                 return Err(io::Error::other("expected inspect-tabs DIR"));
             }
-            println!("{}", serde_json::Value::Array(session::inspect(&path)?));
+            let rows = serde_json::Value::Array(session::inspect(&path)?).to_string();
+            if mode == "pick-tabs" {
+                let colors = [
+                    ("background", "111c18"),
+                    ("foreground", "f7e8b2"),
+                    ("accent", "8cd3cb"),
+                ]
+                .map(|(key, default)| format!("#{}", color(&source, key).unwrap_or(default)));
+                let html = include_str!("tab-selection.html")
+                    .replace("__COMPONENT__", include_str!("tab-picker.mjs"))
+                    .replace("__COLORS__", &serde_json::json!(colors).to_string())
+                    .replace("__ROWS__", &rows.replace('<', r"\u003c"));
+                print!("{html}");
+            } else {
+                println!("{rows}");
+            }
             return Ok(());
         }
         Some("inspect-profile") => {
@@ -249,7 +276,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, inspect-tabs DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, inspect-tabs DIR, pick-tabs DIR, inspect-extension-data SOURCE DEST, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }

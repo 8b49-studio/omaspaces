@@ -53,7 +53,7 @@ pub fn store_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|c| (b'a'..=b'p').contains(&c))
 }
 
-pub fn inspect(profile: &Path) -> io::Result<Value> {
+pub fn extensions(profile: &Path) -> io::Result<Vec<Value>> {
     if !profile.is_dir() {
         return Err(io::Error::other("expected an existing profile folder"));
     }
@@ -102,12 +102,17 @@ pub fn inspect(profile: &Path) -> io::Result<Value> {
             found.insert(id.clone(), item);
         }
     }
+    Ok(found.into_values().collect())
+}
+
+pub fn inspect(profile: &Path) -> io::Result<Value> {
+    let extensions = extensions(profile)?;
     let bookmarks = profile.join("Bookmarks");
     let history = crate::history::preview(profile)
         .unwrap_or_else(|e| json!({"available":false, "error":e.to_string()}));
     Ok(json!({"bookmarks":bookmarks.is_file(),
         "bookmarkCount":crate::transfer::count(&bookmarks).ok(),
-        "history":history,"extensions":found.into_values().collect::<Vec<_>>()}))
+        "history":history,"extensions":extensions}))
 }
 
 // Mirror components/crx_file/id_util.cc for a Linux manifest or checkout path.

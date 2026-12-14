@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmaSpaces · Tab selection</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.5 system-ui}
+body{background:var(--bg);color:var(--fg);margin:0 auto;max-width:61rem;padding:clamp(1rem,5vw,4rem)}
+header{display:flex;align-items:center;gap:.8rem;font-weight:650;letter-spacing:.04em}
+header:before{content:"";width:1.35rem;height:1.35rem;border-radius:.32rem;background:linear-gradient(90deg,var(--accent) 30%,transparent 30% 42%,var(--accent) 42%)}
+h1{font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.1;margin:2rem 0 1rem}
+#picker{border-radius:1rem;background:Canvas;padding:1rem;margin:1.5rem 0;accent-color:var(--accent)}
+button,input[type=search]{border:1px solid GrayText;border-radius:.55rem;padding:.6rem .9rem;font:inherit;min-width:0}
+button:enabled,label{cursor:pointer}
+label:hover,label:has(:checked){background:color-mix(in srgb,var(--accent) 15%,Canvas)}
+#save{font-weight:600;background:var(--accent);color:var(--bg);border:none}
+#save:disabled{opacity:.5}
+</style>
+<header>OmaSpaces</header>
+<h1></h1><p></p><main id="picker"></main><button id="save" disabled></button>
+<script type="module">
+__COMPONENT__
+const [bg,fg,accent] = __COLORS__
+const root = document.documentElement
+for (const [name,color] of Object.entries({bg,fg,accent})) root.style.setProperty('--'+name,color)
+const pl = navigator.language.startsWith('pl')
+root.lang = pl ? 'pl' : 'en'
+document.querySelector('h1').textContent = pl ? 'Wybierz karty do przeniesienia' : 'Choose tabs to transfer'
+document.querySelector('p').textContent = pl
+  ? 'Zapisz wybór do pliku. Strony otworzą się dopiero po imporcie, gdy poprosisz o konkretną kartę.'
+  : 'Save your selection to a file. After import, each page loads only when requested.'
+const save = document.querySelector('#save')
+save.textContent = pl ? 'Zapisz wybór' : 'Save selection'
+let selection = []
+mountTabPicker(document.querySelector('#picker'), __ROWS__, tokens => {
+  selection = tokens
+  save.disabled = !tokens.length
+})
+save.onclick = () => {
+  const link = document.createElement('a')
+  link.download = 'omaspaces-tabs.json'
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(selection)], {type:'application/json'}))
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+</script>
+</html>

@@ -169,3 +169,19 @@ omaspaces-chromium task import-tabs Reading "$source_profile" "$token_a" "$token
 The result is a task ID. Its labels start at `p1`. Repeated addresses are collapsed. Listing the group or restarting the controller leaves pages unloaded. Use `task snapshot ID p1` to read one page in the background or `task handoff ID p1` to bring it to the foreground. After restart use `task list` and `task attach ID` first.
 
 The client reads the newest numeric `Session_*` file again when you submit the selection. It rejects missing or changed tokens before creating any task. Repeating the same import under the same name returns the existing ID without changing ownership or attachment. A conflicting selection requires a new name. See [format coverage and results](../docs/CHROMIUM.md#saved-tab-selection).
+
+### Graphical selection preview
+
+Run `omaspaces-chromium pick-tabs "$source_profile" > selection.html` on a disposable source. Open that local HTML file in a browser. It contains the preview URLs. Search, select individual rows or all visible rows, then choose **Save selection**. Filtering preserves previous choices. The downloaded JSON contains only the selection tokens, ordered as in the source. Run the following command with the destination controller active.
+
+```sh
+OMASPACES_PROFILE=trial omaspaces-chromium task import-tabs Reading "$source_profile" --selection "$HOME/Downloads/omaspaces-tabs.json"
+```
+
+This standalone preview uses the current Omarchy palette and the browser language. Native Settings integration is pending. Run `OMA_PICKER_TEST=1 ROUNDS=1 chromium/check.sh /usr/lib/chromium/chromium` with Playwright available to Node to exercise the selection download against a real disposable session.
+
+### Extension data preview
+
+Run `omaspaces-chromium inspect-extension-data SOURCE DEST` with two existing profile directories. This reads extension preferences and checks the presence of Local Extension Settings, Sync Extension Settings and extension IndexedDB directories. It skips unrelated history and bookmark inventory. No extension database is opened or copied.
+
+The report distinguishes missing installations, absent data, conflicts, managed or unpacked installations and other unsupported sources. A `ready` entry means matching store installations and no observed directory conflict. It does not establish version compatibility or transfer any preferences.
