@@ -102,9 +102,12 @@ pub fn inspect(profile: &Path) -> io::Result<Value> {
             found.insert(id.clone(), item);
         }
     }
-    Ok(
-        json!({"bookmarks":profile.join("Bookmarks").is_file(),"extensions":found.into_values().collect::<Vec<_>>()}),
-    )
+    let bookmarks = profile.join("Bookmarks");
+    let history = crate::history::preview(profile)
+        .unwrap_or_else(|e| json!({"available":false, "error":e.to_string()}));
+    Ok(json!({"bookmarks":bookmarks.is_file(),
+        "bookmarkCount":crate::transfer::count(&bookmarks).ok(),
+        "history":history,"extensions":found.into_values().collect::<Vec<_>>()}))
 }
 
 // Mirror components/crx_file/id_util.cc for a Linux manifest or checkout path.

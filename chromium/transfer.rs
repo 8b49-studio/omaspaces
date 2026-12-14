@@ -33,6 +33,27 @@ fn node(value: &Value, count: &mut usize) -> io::Result<Value> {
     Ok(entry)
 }
 
+pub fn count(file: &Path) -> io::Result<usize> {
+    fn urls(entry: &Value) -> io::Result<usize> {
+        match entry["type"].as_str() {
+            Some("url") if entry["url"].is_string() => Ok(1),
+            Some("folder") => entry["children"]
+                .as_array()
+                .ok_or_else(invalid)?
+                .iter()
+                .try_fold(0, |total, child| Ok(total + urls(child)?)),
+            _ => Err(invalid()),
+        }
+    }
+    let data: Value = serde_json::from_slice(&fs::read(file)?)?;
+    if data["version"] != 1 {
+        return Err(invalid());
+    }
+    ["bookmark_bar", "other", "synced"]
+        .iter()
+        .try_fold(0, |total, key| Ok(total + urls(&data["roots"][key])?))
+}
+
 fn bookmarks(file: &Path) -> io::Result<(Vec<u8>, usize)> {
     let data: Value = serde_json::from_slice(&fs::read(file)?)?;
     if data["version"] != 1 {

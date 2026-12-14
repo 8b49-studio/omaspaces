@@ -16,6 +16,7 @@ cargo build --release --locked --example chromium_probe
 cargo build --manifest-path chromium/Cargo.toml --release --locked
 timeout 30 python3 tests/chromium_settings.py
 python3 tests/chromium_transfer.py
+timeout 30 python3 tests/chromium_history.py
 python3 tests/chromium_extensions.py
 python3 tests/chromium_dev.py
 timeout 35 python3 tests/chromium_reload.py

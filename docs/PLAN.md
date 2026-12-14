@@ -12,7 +12,23 @@ Ego Lite remains the primary reference for profile isolation, Spaces, agent hand
 * **Agent settings.** Group controls for activity effects, cursor visibility, idle cursor motion and the running task indicator in browser settings. Keep task ownership visible with animations off. Give on-device AI a separate setting.
 * **Vertical tabs.** Check that users can identify the active tab and the tab under agent control, switch tabs and collapse the sidebar without losing their place. Keep the existing horizontal layout available.
 
-## Available now
+## Full Chromium delivery plan
+
+Build the browser and Arch packages locally on the target machine. Keep compilation out of GitHub Actions. Retain the CEF preview and its data until the downstream passes the release checks. Record which executable each test uses.
+
+| Stage | Acceptance criteria |
+| --- | --- |
+| 01 · Full Chromium | Build the branded browser and Rust launcher, verify isolated profiles, Wayland identity, downloads, popups and URL forwarding, then install the tested package alongside CEF. |
+| 02 · Omarchy interface | Follow system theme changes across the toolbar, address bar, tabs and new tab page. Verify horizontal, vertical and compact layouts, agent ownership and focus at laptop scale. |
+| 03 · Profiles and extensions | Support selective transfer in Settings after onboarding. Verify bookmarks, history, session URLs, store and local extensions, duplicate handling and isolation. Test manual website login separately. |
+| 04 · Agent tasks | Bind task labels to native tabs. Test background input, accessibility references, durable resume, cancellation, visible ownership and 100 handoffs across two tasks. |
+| 05 · Desktop integration | After native tasks work, connect Waybar, shortcuts, quick switching and notifications. Keep optional local AI controls separate. |
+| 06 · Performance throughout | Run 30 fresh/restart pairs. Target cold startup under 1 s, subsequent local tasks under 100 ms and p95 switching under 100 ms. Measure CPU, memory and idle recovery at 1, 8 and 32 tabs with up to four concurrent tasks. |
+| 07 · Release readiness | Complete a week of daily use, rebuild on another stable version, verify upgrades and rollback with data intact, then complete the final security review before a default browser change. |
+
+Performance work runs alongside stages 01–05. Track progress against [the downstream checks](CHROMIUM.md#gates-before-switching-the-default). Keep manual account and daily-use results separate from automated fixture tests.
+
+## Available now in the CEF preview
 
 The preview opens a regular browser window with navigation, keyboard and toolbar tab switching and a profile per process. A script creates a separate task tab and can use it again from another command. The toolbar indicates ownership and lets a person take or return control. The [test record](RESULTS.md) covers synthetic pages, clean restarts, renderer recovery and input timing.
 
@@ -28,6 +44,8 @@ The preview opens a regular browser window with navigation, keyboard and toolbar
 On Omarchy select `omaspaces`. On a Mac with Ego Lite select `ego-browser`. Read the chosen executable's skill first, then pipe the shared script subset to its nodejs command. Keep selection in the project or session environment. Never change the global Ego command. Profiles, page handles, OS dialogs and localhost belong to the selected host. The two clients have different snapshot and element APIs. Cross-host script parity needs the contract suite below.
 
 ## Release criteria
+
+The M1–M5 list below records the earlier CEF preview contract. Use its tests as the baseline for the seven full-browser stages above.
 
 The milestones below define the acceptance tests. The active engine is CEF. See [measured status and remaining gaps](RESULTS.md) before treating a milestone as complete.
 

@@ -7,7 +7,7 @@ arch=(x86_64)
 license=(BSD-3-Clause)
 url='https://github.com/8b49-studio/omaspaces'
 options=('!strip' '!debug')
-depends=(alsa-lib at-spi2-core cairo dbus expat glib2 glibc gtk3 hicolor-icon-theme
+depends=(sqlite alsa-lib at-spi2-core cairo dbus expat glib2 glibc gtk3 hicolor-icon-theme
          libcups libffi libgcc libgcrypt libpulse libstdc++ libva libx11 libxcb
          libxcomposite libxdamage libxext libxfixes libxkbcommon libxrandr libxss
          mesa nspr nss pango pciutils systemd systemd-libs ttf-liberation xdg-utils zlib

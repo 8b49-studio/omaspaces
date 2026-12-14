@@ -106,3 +106,7 @@ The [path trial](chromium-path.jsonl) alternates two variants over 30 pairs of f
 | Direct | 52.5 | 82 |
 
 Reproduce with COMPARE_PATH=1 ROUNDS=30 and the absolute control binary passed to chromium/check.sh. The full Chromium probe now defaults to direct navigation. CEF keeps its existing workaround. These figures cover a local fixture with a frame request, not network latency, a production task service or the linked downstream.
+
+### History export baseline
+
+Run `timeout 30 python3 tests/chromium_history.py` after building the downstream launcher. The stock Chromium control visits a loopback page with a Unicode title and closes cleanly. The launcher counts the URL without returning its address in the inventory, exports the summary, refuses to overwrite an existing destination and preserves the source database byte for byte. A separate SQLite fixture checks hidden and local file exclusions and an empty JSON array. This does not test history import or open-tab migration.

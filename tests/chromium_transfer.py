@@ -97,6 +97,7 @@ chrome.bookmarks.getTree().then(tree => fetch('http://127.0.0.1:{server.server_p
         inventory = json.loads(subprocess.check_output(
             [launcher, "inspect-profile", data / "Default"], env=env))
         assert inventory["bookmarks"]
+        assert inventory["bookmarkCount"] == 1
         assert any(item["source"] == "unpacked" and item["directory"] == str(ext)
                    for item in inventory["extensions"])
         if profile == "trial":
