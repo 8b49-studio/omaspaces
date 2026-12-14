@@ -83,13 +83,13 @@ impl<R: BufRead, W: Write> Pipe<R, W> {
         results.into_iter().flatten().collect()
     }
 
-    pub fn snapshots(&mut self, tabs: &[TaskTab]) -> Result<Vec<String>, String> {
+    pub fn snapshots(&mut self, tabs: &[&TaskTab]) -> Result<Vec<String>, String> {
         if !(1..=4).contains(&tabs.len()) {
             return Err("Expected one to four task tabs".into());
         }
         let sessions = tabs
             .iter()
-            .map(TaskTab::agent_session)
+            .map(|tab| tab.agent_session())
             .collect::<Result<Vec<_>, _>>()?;
         let before = self.request("Page.getFrameTree", &json!({}), &sessions)?;
         let text = self.request(
@@ -140,7 +140,7 @@ mod tests {
         .collect::<String>();
         let mut pipe = Pipe::new(data.as_bytes(), Vec::new());
         assert_eq!(
-            pipe.snapshots(&[tab]).unwrap_err(),
+            pipe.snapshots(&[&tab]).unwrap_err(),
             "Document changed during operation"
         );
     }

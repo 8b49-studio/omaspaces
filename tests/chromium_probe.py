@@ -16,7 +16,12 @@ class Site(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
-        if self.path.startswith("/resume/"):
+        if self.path == "/js":
+            self.wfile.write(b"""<input aria-label="City"><button>Confirm</button>
+<script>document.querySelector("button").onclick = e => {
+document.body.innerText=[document.querySelector("input").value,e.isTrusted,document.visibilityState].join("|")
+}</script>""")
+        elif self.path.startswith("/resume/"):
             self.wfile.write(b"""<body><script>document.body.innerText =
                 location.pathname.split('/').pop()+'|'+localStorage.receipt</script>""")
         elif self.path == "/home":
@@ -79,6 +84,11 @@ def pair(delay=False, direct=False):
                 result = rows.pop()
                 assert set(result) == {"list_us", "resume_us", "attached_us"}
                 print(json.dumps(result), flush=True)
+            if "OMA_JS_AGENT" in env:
+                report = rows.pop()
+                assert len(report["js_snapshot_us"]) == len(report["js_sequential_us"]) == 50
+                print(json.dumps(report), flush=True)
+                env.pop("OMA_JS_AGENT")
             if "OMA_READ_ROUNDS" in env:
                 reads = rows.pop()
                 assert len(reads["sequential_us"]) == len(reads["parallel_us"]) == int(env.pop("OMA_READ_ROUNDS"))
@@ -105,3 +115,4 @@ for index in range(int(os.getenv("ROUNDS", 1))):
         pair("OMA_PROBE_DELAY" in os.environ, direct=True)
     os.environ.pop("OMA_HANDOFF_ROUNDS", None)
     os.environ.pop("OMA_READ_ROUNDS", None)
+    os.environ.pop("OMA_JS_AGENT", None)

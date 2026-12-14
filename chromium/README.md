@@ -97,3 +97,9 @@ Run `omaspaces-chromium start` or use **Open OmaSpaces start page** in the deskt
 To inspect the same page in a stock browser, `omaspaces-chromium start-page` prints a standalone HTML document to stdout. The stock browser supplies its own toolbar and tabs. A stock preview cannot validate downstream toolbar colors or the patched Settings UI.
 
 The control test runs the real launcher with a temporary Chromium test executable and disposable state. It checks palette application, the canvas and search controls at three viewport sizes and scale factors, direct navigation and Unicode search against a loopback fixture. Run `OMA_CHROMIUM_BIN=/usr/lib/chromium/chromium python3 tests/chromium_start.py` after building the launcher.
+
+### Incremental builds
+
+The Arch build function amends compiler flags before GN generates Ninja files. Keep those exports in scope through the Ninja invocation. Regeneration with different flags can invalidate thousands of existing objects. Use the same build script and output tree when resuming. Set `OMA_JOBS` and `OMA_LOAD` before launch to tune parallelism. Ninja resets its displayed counter when resumed and may shrink its work queue after checking generated files. Avoid adding counters across runs.
+
+The first run of the integration check also needs Node for the [two-client Chromium exercise](../docs/CHROMIUM.md#javascript-client-with-full-chromium).

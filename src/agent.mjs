@@ -38,6 +38,13 @@ function task(id) {
   return {
     spaceId: id,
     pages: options => call('pages', {id}, options),
+    async snapshots(labels, options) {
+      if (!Array.isArray(labels) || !labels.length || labels.length > 4 ||
+          labels.some(label => typeof label !== 'string' || !label))
+        throw new Error('Expected one to four page labels')
+      if (process.env.OMA_BATCH_READS === '1') return call('snapshots', {id, labels}, options)
+      return Promise.all(labels.map(label => call('snapshot', {id, label}, options)))
+    },
     page(label = 'p1') {
       return {
         label,

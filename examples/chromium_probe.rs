@@ -1,4 +1,4 @@
-// Transport experiment only. No CEF client, agent task controller or installed profile.
+// Disposable Chromium experiment. No installed profile.
 use serde_json::{Value, json};
 use std::{
     io::BufReader,
@@ -7,6 +7,8 @@ use std::{
     time::Instant,
 };
 
+#[path = "../chromium/agent.rs"]
+mod agent;
 #[path = "../chromium/checkpoints.rs"]
 mod checkpoints;
 #[path = "../src/page.rs"]
@@ -164,6 +166,9 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
             rounds.parse().unwrap(),
         );
     }
+    if std::env::var_os("OMA_JS_AGENT").is_some() {
+        javascript(&mut pipe, &first, &origin);
+    }
     if std::env::var_os("OMA_RESUME").is_some() {
         durable(
             &mut |m, p, s| pipe.send(m, p, s),
@@ -270,7 +275,7 @@ fn reads<R: std::io::BufRead, W: std::io::Write>(
                     })
                     .collect()
             } else {
-                pipe.snapshots(&tabs).unwrap()
+                pipe.snapshots(&tabs.iter().collect::<Vec<_>>()).unwrap()
             };
             samples[j].push(start.elapsed().as_micros());
             assert_eq!(result, expected);
@@ -286,7 +291,11 @@ fn reads<R: std::io::BufRead, W: std::io::Write>(
         );
     }
     tabs[0].hand_off(&mut |m, p, s| pipe.send(m, p, s)).unwrap();
-    assert_eq!(pipe.snapshots(&tabs).unwrap_err(), "Under human control");
+    assert_eq!(
+        pipe.snapshots(&tabs.iter().collect::<Vec<_>>())
+            .unwrap_err(),
+        "Under human control"
+    );
     // End the disposable run with the human-owned tab untouched.
     for tab in &tabs[1..] {
         tab.close(&mut |m, p, s| pipe.send(m, p, s)).unwrap();
@@ -399,4 +408,60 @@ fn durable(
         "{}",
         json!({"list_us":list,"resume_us":first,"attached_us":warm})
     );
+}
+
+fn javascript<R: std::io::BufRead, W: std::io::Write>(
+    pipe: &mut pipe::Pipe<R, W>,
+    home: &Value,
+    origin: &str,
+) {
+    use std::{
+        fs,
+        io::{BufRead, Write},
+        os::unix::net::{UnixListener, UnixStream},
+        path::PathBuf,
+    };
+    let mut agent = agent::Agent::default();
+    let socket =
+        PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap()).join("test-agent.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    for stage in 0..2 {
+        let mut client = Command::new("node")
+            .arg("src/agent.mjs")
+            .env("OMASPACES_SOCKET", &socket)
+            .env("OMA_TEST_ORIGIN", origin)
+            .env("OMA_BATCH_READS", "1")
+            .stdin(fs::File::open("tests/chromium_agent.mjs").unwrap())
+            .spawn()
+            .unwrap();
+        let wake = socket.clone();
+        let done = std::thread::spawn(move || {
+            let status = client.wait().unwrap();
+            let _ = UnixStream::connect(wake);
+            status
+        });
+        loop {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            if BufReader::new(&stream).read_line(&mut line).unwrap() == 0 {
+                break;
+            }
+            let msg: Value = serde_json::from_str(&line).unwrap();
+            let response = match agent.request(pipe, &msg) {
+                Ok(result) => json!({"result":result}),
+                Err(error) => json!({"error":error}),
+            };
+            writeln!(stream, "{response}").unwrap();
+        }
+        assert!(done.join().unwrap().success());
+        if stage == 0 {
+            // Simulate the user's explicit return between two independent clients.
+            pipe.send("Target.activateTarget", json!({"targetId":home}), "")
+                .unwrap();
+            agent
+                .give_back(&mut |m, p, s| pipe.send(m, p, s), 1)
+                .unwrap();
+        }
+    }
+    fs::remove_file(socket).unwrap();
 }

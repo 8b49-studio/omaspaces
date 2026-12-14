@@ -124,3 +124,13 @@ test('legacy task lookup requires one unambiguous name in the current profile', 
     return {result:true}
   })
 })
+
+test('snapshot groups retain order on the single-page transport', async t => {
+  const calls = await run(t, `
+    const task = await createTaskSpace('Group')
+    await assert.rejects(task.snapshots([]), /page labels/)
+    await assert.rejects(task.snapshots(['a','b','c','d','e']), /page labels/)
+    assert.deepEqual(await task.snapshots(['notes','p1']), ['notes','p1'])
+  `, ({op,label}) => ({result:op === 'create' ? 3 : label}))
+  assert.equal(calls.length, 3)
+})

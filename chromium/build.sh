@@ -49,7 +49,10 @@ export CFLAGS='-Wno-unknown-warning-option -Wno-builtin-macro-redefined'
 export CXXFLAGS="$CFLAGS"
 export CPPFLAGS='-D__DATE__= -D__TIME__= -D__TIMESTAMP__='
 export LDFLAGS='-Wl,-z,relro -Wl,-z,now'
-(build)
+# GN reads the recipe's amended flags again when Ninja regenerates its graph.
+# Keep both invocations in the same shell so completed objects stay reusable.
+build
+cd "$root"
 cargo build --manifest-path "$here/Cargo.toml" --locked --release
 install -m755 "$here/target/release/omaspaces-chromium" "$tree/out/Release/"
 exec ninja -C "$tree/out/Release" -j"${OMA_JOBS:-7}" -l"${OMA_LOAD:-13}" chrome chrome_sandbox

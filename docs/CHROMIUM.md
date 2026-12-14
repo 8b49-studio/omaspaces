@@ -160,3 +160,11 @@ The [standalone launcher trial](chromium-task-list.jsonl) measured 100 invocatio
 | First form on fresh profile | 772.5000 | 938.000 |
 | First form on restart | 767.0000 | 905.000 |
 | Subsequent form | 42.0000 | 61.000 |
+
+### JavaScript client with full Chromium
+
+The [agent adapter](../chromium/agent.rs) runs in the isolated Chromium probe. The test uses two independent Node processes running the normal [JS client](../src/agent.mjs) against one Rust controller and one browser. The first client opens a task with two named pages, locates an input by accessibility reference, enters Unicode text and confirms a trusted click on the hidden page. Handoff suspends the whole task, including reads of the second page and closing the task. The harness explicitly simulates the user returning control. The next client finds the same task by name, verifies its original receipt and closes it. Client reconnection here requires a live controller. Durable JS spaces, keeping selected pages at finish and native return controls remain separate work.
+
+Use `await task.snapshots(['notes', 'p1'])` for one to four page labels. Results follow label order. The Chromium test transport batches the reads in Rust. Other clients use individual snapshot requests. A missing page fails the group.
+
+[Stock Chromium 159 samples](chromium-js.jsonl) cover 50 pairs in alternating order on two small local pages during a concurrent build. Median JS request time fell from 0.844 ms for two sequential calls to 0.470 ms for a batch. Nearest-rank p95 was 1.874 and 1.519 ms respectively. The batch was faster in 47 pairs. Timings include the local socket and page reads, excluding Node startup and navigation. Repeat with `ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium`. The client check runs on the first launch.
