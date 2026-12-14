@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run only disposable profiles on a private compositor. Never use a desktop.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=${OMA_BUILD_ROOT:-"$HOME/Projects/omaspaces-chromium-build"}
+export OMA_CHROMIUM_BIN=${1:-"$root/chromium-159.0.8154.58/out/Release/chrome"}
+[[ $OMA_CHROMIUM_BIN == /* && -x $OMA_CHROMIUM_BIN ]] || {
+    echo "Missing browser executable: $OMA_CHROMIUM_BIN" >&2
+    exit 1
+}
+if [[ $# == 0 ]]; then export OMA_CHECK_LAUNCHER=1; fi
+unset DISPLAY WAYLAND_DISPLAY SWAYSOCK HYPRLAND_INSTANCE_SIGNATURE
+"$OMA_CHROMIUM_BIN" --version
+sha256sum "$OMA_CHROMIUM_BIN"
+cargo build --release --locked --example chromium_probe
+cargo build --manifest-path chromium/Cargo.toml --release --locked
+python3 tests/chromium_transfer.py
+python3 tests/chromium_extensions.py
+python3 tests/chromium_dev.py
+if [[ -x $root/headless/usr/bin/sway ]]; then
+  export PATH="$root/headless/usr/bin:$PATH"
+  export LD_LIBRARY_PATH="$root/headless/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+CHROMIUM_PROBE=1 ROUNDS=${ROUNDS:-3} tests/headless.sh

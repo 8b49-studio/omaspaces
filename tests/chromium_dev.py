@@ -90,7 +90,8 @@ document.body.append(frame);
     ):
         write_build(server, build)
         args = [
-            "/usr/lib/chromium/chromium", "--headless", "--no-first-run",
+            os.environ.get("OMA_CHROMIUM_BIN", "/usr/lib/chromium/chromium"),
+            "--headless", "--no-first-run",
             "--no-default-browser-check", f"--user-data-dir={root / profile}",
             f"--load-extension={server.extension}", f"http://127.0.0.1:{server.server_port}/",
         ]

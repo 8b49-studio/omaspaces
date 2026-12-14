@@ -1,0 +1,35 @@
+# Local development package. Build and verify the source tree first.
+pkgname=omaspaces-chromium
+pkgver=159.0.8154.58
+pkgrel=1
+pkgdesc='OmaSpaces full browser development build'
+arch=(x86_64)
+license=(BSD-3-Clause)
+url='https://github.com/8b49-studio/omaspaces'
+options=('!strip' '!debug')
+depends=(alsa-lib at-spi2-core cairo dbus expat glib2 glibc gtk3 hicolor-icon-theme
+         libcups libffi libgcc libgcrypt libpulse libstdc++ libva libx11 libxcb
+         libxcomposite libxdamage libxext libxfixes libxkbcommon libxrandr libxss
+         mesa nspr nss pango pciutils systemd systemd-libs ttf-liberation xdg-utils zlib
+         brotli dav1d double-conversion flac fontconfig freetype2 harfbuzz
+         highway libdrm libjpeg-turbo libwebp libxml2 libxslt openh264 opus
+         simdutf minizip zstd)
+optdepends=('qt6-base: Qt desktop integration' 'pipewire: Wayland screen sharing')
+
+package() {
+  local root=${OMA_BUILD_ROOT:-"$HOME/Projects/omaspaces-chromium-build"}
+  local tree="$root/chromium-$pkgver"
+  local out="$tree/out/Release"
+  local dest="$pkgdir/usr/lib/$pkgname"
+  install -Dm755 -t "$dest" "$out/"{chrome,chrome_crashpad_handler,omaspaces-chromium}
+  install -Dm4755 "$out/chrome_sandbox" "$dest/chrome-sandbox"
+  install -Dm644 -t "$dest" "$out/"{chrome_100_percent.pak,chrome_200_percent.pak,resources.pak,v8_context_snapshot.bin,icudtl.dat,vk_swiftshader_icd.json}
+  install -Dm755 -t "$dest" "$out/"{libEGL.so,libGLESv2.so,libvk_swiftshader.so,libvulkan.so.1}
+  if [[ -f $out/libqt6_shim.so ]]; then install -Dm755 -t "$dest" "$out/libqt6_shim.so"; fi
+  install -Dm644 -t "$dest/locales" "$out"/locales/*.pak
+  install -d "$pkgdir/usr/bin"
+  ln -s "../lib/$pkgname/$pkgname" "$pkgdir/usr/bin/$pkgname"
+  install -Dm644 "$startdir/$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
+  install -Dm644 "$startdir/$pkgname.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$pkgname.svg"
+  install -Dm644 "$tree/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

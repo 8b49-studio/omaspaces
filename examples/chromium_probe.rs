@@ -32,7 +32,7 @@ fn main() {
     let prior = args.next().unwrap();
     // Chromium reads commands on fd 3 and sends replies on fd 4.
     let launcher = r#"exec 3<&0 4>&1 </dev/null >/dev/null
-exec /usr/lib/chromium/chromium --ozone-platform=wayland --remote-debugging-pipe \
+exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland --remote-debugging-pipe \
     --no-first-run --no-default-browser-check --user-data-dir="$1" "$2/home""#;
     let mut browser = Browser(
         Command::new("bash")
@@ -83,7 +83,10 @@ exec /usr/lib/chromium/chromium --ozone-platform=wayland --remote-debugging-pipe
         assert!(start.elapsed().as_secs() < 10);
         std::thread::sleep(std::time::Duration::from_millis(10))
     };
-    WINDOW_START.set(Instant::now()).unwrap();
+    // The hidden page waits for a rendered frame. Keep the CEF delay as a control.
+    if std::env::var_os("OMA_PROBE_DELAY").is_some() {
+        WINDOW_START.set(Instant::now()).unwrap();
+    }
     let front = send(
         "Target.attachToTarget",
         json!({"targetId":first,"flatten":true}),

@@ -1,0 +1,54 @@
+# OmaSpaces full browser development build
+
+This is a downstream source build for x86_64 Arch Linux on Wayland. The installed CEF preview remains separate. These sources are experimental. A successful launcher build alone does not produce Chromium.
+
+## Build
+
+The [pinned Arch recipe](https://gitlab.archlinux.org/archlinux/packaging/packages/chromium/-/blob/e76b496ed0dc97d50c952353b55c8564a0617ac1/PKGBUILD) supplies Chromium 159.0.8154.58, its source checksum, the matching Crubit revision, distro patches and toolchain options. The script omits the distribution API key, its OAuth override and the Arch launcher. It builds the chrome and chrome_sandbox targets. Keep the system toolchain compatible with that revision. This pin is for development only.
+
+Install the Arch recipe's runtime and build dependencies, including gn, ninja, clang, lld, compiler-rt, esbuild, Go, gperf, Java, Node, TypeScript, Rust, rust-bindgen, rust-src, rustc-dev and vulkan-headers. Use a dedicated build directory outside the checkout with ample space for the sources, object files and final link. On the first build the script downloads the source and prepares it once. Run as a normal user from the repository root.
+
+```sh
+export OMA_BUILD_ROOT="$HOME/Projects/omaspaces-chromium-build"
+OMA_JOBS=7 OMA_LOAD=13 nice -n 10 chromium/build.sh
+ROUNDS=30 chromium/check.sh
+```
+
+Re-run the same build command after interruption to reuse the Ninja database. Use a fresh build directory if preparation failed before the .prepared marker. Linux desktop builds need working Chromium sandbox support. No browser defaults, global shortcuts or installed profiles are changed by either script. The checks use Sway with a virtual output only. They require the regular Rust probe build dependencies including the CEF headers. Pass an absolute path to check.sh to measure a control executable instead. This skips launcher-specific assertions. An absent downstream executable fails the default check.
+
+## Launcher
+
+After a successful build, run the launcher from the output directory. Multiple user data directories can run independently. Settings, tabs and extension arguments are startup options. Quit that profile before changing its startup options. The launcher reads the current Omarchy palette once before starting the process. The downstream patch supplies toolbar, location bar, frame and tab colors. It preserves forced colors and high contrast.
+
+```sh
+cd "$OMA_BUILD_ROOT/chromium-159.0.8154.58/out/Release"
+export OMASPACES_PROFILE=trial
+./omaspaces-chromium settings
+./omaspaces-chromium tabs vertical
+./omaspaces-chromium tabs horizontal
+./omaspaces-chromium extensions
+./omaspaces-chromium dev /absolute/path/to/unpacked-extension
+```
+
+The developer option uses the unpacked build in place for one launch. Use a named development profile. It does not install an extension from the store.
+
+## Bookmarks
+
+The Rust launcher also works independently for offline transfers. Use a Chromium Bookmarks JSON file and a new destination name. Close the exporting profile first. The importer accepts the bookmark bar, other and mobile roots. Folder hierarchy, names, URLs, IDs and dates are retained. The transfer excludes sync metadata, other profile files and extension state. Existing user directories and export files are refused. This is a one-time transfer, with no merge support.
+
+```sh
+cargo build --manifest-path chromium/Cargo.toml --release --locked
+bin=chromium/target/release/omaspaces-chromium
+OMASPACES_PROFILE=example "$bin" import-bookmarks /path/to/Bookmarks
+OMASPACES_PROFILE=example "$bin" export-bookmarks /path/to/new-export.json
+```
+
+## Validation boundary
+
+The browser API test uses a disposable extension to read the imported bookmark tree twice, exports the file, and repeats in another profile. The extension tests cover local MV3 scripts and persistence across restarts. The Rust probe tests a background tab with a local form. It uses a private debugging pipe only in a test profile. The launcher has no debugging flags. Use COMPARE_DELAY=1 to interleave a control with the original 300 ms startup allowance.
+
+The native task controller, in-browser transfer UI, store installation, durable handoff and release packaging still require separate verification and implementation. See [the full-browser study](../docs/CHROMIUM.md).
+
+## Local Arch staging
+
+Run `chromium/check-stage.sh` after compiling the launcher to test the package layout with a disposable copy of system Chromium. For the actual build, run `makepkg` in this directory after the downstream checks pass. The package uses the local verified output and keeps the preview executable, desktop file and profile data separate from CEF. Uninstalling the preview package leaves profiles intact. Do not distribute this development package without a dependency and license review.

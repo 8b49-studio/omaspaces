@@ -1,5 +1,7 @@
 # OmaSpaces
 
+The [full Chromium development build](chromium/README.md) has a separate source build, Rust launcher and profile root. The instructions below run the CEF preview.
+
 OmaSpaces is an experimental browser for Omarchy. Open a regular tab, let a script work in a separate tab and take that tab over from the toolbar. Rust runs the executable and tracks control of each task. The same Rust application hosts Chromium through CEF Views on Wayland. Node runs optional agent scripts.
 
 This preview supports one running window per named profile, multiple labeled pages per task, optional recovery after restart and local scripts. Use synthetic data. The [project plan](docs/PLAN.md) tracks what remains before daily use. The [engine decision](docs/ENGINES.md) explains why this build uses CEF.

@@ -40,7 +40,8 @@ def check(root, port):
     for profile, load in (("control", False), ("first", True),
                           ("first", False), ("second", True)):
         args = [
-            "/usr/lib/chromium/chromium", "--headless", "--no-first-run",
+            os.environ.get("OMA_CHROMIUM_BIN", "/usr/lib/chromium/chromium"),
+            "--headless", "--no-first-run",
             "--no-default-browser-check", f"--user-data-dir={root / profile}", "--dump-dom",
         ]
         if load:

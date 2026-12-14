@@ -38,15 +38,30 @@ outputs = json.loads(subprocess.check_output(["swaymsg", "-t", "get_outputs"]))
 assert len(outputs) == 1 and outputs[0]["name"] == "HEADLESS-1"
 binary = Path.cwd() / "target/release/examples/chromium_probe"
 assert binary.is_file()
-for _ in range(int(os.getenv("ROUNDS", 1))):
+
+
+def pair(delay):
+    env = os.environ.copy()
+    if delay:
+        env["OMA_PROBE_DELAY"] = "1"
+    else:
+        env.pop("OMA_PROBE_DELAY", None)
     with tempfile.TemporaryDirectory() as folder:
         prior = "-"
         for stage in ("fresh", "restart"):
             cmd = [binary, folder, f"http://127.0.0.1:{site.server_port}", prior]
-            proc = subprocess.run(cmd, text=True, capture_output=True, timeout=20)
+            proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=20)
             assert proc.returncode == 0, proc.stderr[-1000:]
             rows = list(map(json.loads, proc.stdout.splitlines()))
             assert len(rows) == 2
             prior = rows[-1]["token"]
-            print(json.dumps(dict(stage=stage, product=rows[0]["product"], first_ms=rows[0]["ms"],
+            print(json.dumps(dict(stage=stage, delay=delay, product=rows[0]["product"], first_ms=rows[0]["ms"],
                                   warm_ms=rows[1]["ms"])), flush=True)
+
+
+for index in range(int(os.getenv("ROUNDS", 1))):
+    if os.getenv("COMPARE_DELAY") == "1":
+        pair(index % 2 == 0)
+        pair(index % 2 != 0)
+    else:
+        pair("OMA_PROBE_DELAY" in os.environ)

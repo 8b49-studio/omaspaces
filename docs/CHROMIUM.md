@@ -79,3 +79,17 @@ Treat unpacked extensions as a separate source in the migration wizard. Offer to
 Run `python3 tests/chromium_dev.py` on Arch Chromium. The test changes an unpacked MV3 extension page script in place and explicitly loads the same directory on each launch. The extension ID stayed stable across all four launches. Build 2 read build 1's marker in both chrome.storage.local and extension-origin IndexedDB. A further restart read build 2's marker. A second profile started empty. This tests reuse within a profile. No state was imported across browsers.
 
 Remaining checks include reloading without restarting Chromium, refreshing affected tabs and service workers, moving a checkout and importing supported settings into a new profile. A headless runtime.reload trial did not produce the second report. Do not treat it as a pass. A worker-only restart trial also observed stale code, so verify the executing build independently of storage.
+
+## Downstream implementation and startup experiment
+
+The [development build](../chromium/README.md) applies a small source patch to Chromium 159, compiles a separate Rust launcher and keeps each profile outside the CEF and system Chromium directories. The Rust bookmark importer and exporter were checked against stock Chromium using chrome.bookmarks in disposable profiles. This is separate from preview CEF functionality and from release acceptance.
+
+The [interleaved delay trial](chromium-delay.jsonl) used stock Arch Chromium with a concurrent browser source build on the same laptop. Each variant completed 30 fresh profiles and 30 restarts with two verified hidden form receipts per launch. The control kept the CEF 300 ms minimum from first target discovery. The other variant waited only for the existing navigation and render checks. Both requested the same 1×1 surface capture. Medians and nearest-rank p95 are in milliseconds.
+
+| Stage | Control median | Frame median | Control p95 | Frame p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Fresh | 792.5 | 770 | 1025 | 1138 |
+| Restart | 784.5 | 774 | 1251 | 1055 |
+| Subsequent | 44.5 | 43 | 84 | 89 |
+
+The fixed delay overlaps other startup work. Removing it in the Chromium experiment did not save 300 ms. Fresh-profile tail latency was higher without it. Repeat on the linked downstream with an idle host before setting a performance target. The CEF path is unchanged.

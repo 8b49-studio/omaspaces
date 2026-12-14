@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=OmaSpaces (Chromium Preview)
+Comment=Browse with a separate OmaSpaces development profile
+Exec=omaspaces-chromium %u
+Icon=omaspaces-chromium
+StartupWMClass=omaspaces-chromium
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+Actions=Extensions;Settings;
+
+[Desktop Action Extensions]
+Name=Extensions
+Exec=omaspaces-chromium extensions
+
+[Desktop Action Settings]
+Name=Settings
+Exec=omaspaces-chromium settings
