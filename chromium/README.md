@@ -130,3 +130,29 @@ JS
 In the first terminal, type `list` to see current IDs. Use `return 1` with the actual ID to switch back to the initial tab and let the script continue. Use `quit` for a clean browser shutdown. After restart use `show 1` with the current ID to reopen a pending handoff before returning it. Reattach a detached task from a new script with `reattachTaskSpace(id)`. The original JavaScript process and its call stack do not resume after browser exit.
 
 The [launcher check](../tests/chromium_controller.py) runs two browser sessions and five client processes on private Wayland. It exercises trusted input, batch reads, explicit return, a pending handoff across restart, duplicate controller rejection and socket cleanup. Run `ROUNDS=1 chromium/check.sh /usr/lib/chromium/chromium` for stock Chromium or omit the path to exercise the local build. The check scripts the terminal commands. Native panel controls remain pending.
+
+### Native task commands
+
+Use the same profile as the running foreground controller. The `task` client prints one JSON value, returns a nonzero exit code on errors and needs no Node installation. The separate `tasks` command reads saved checkpoints offline. Use the live list for controller IDs.
+
+```sh
+export OMASPACES_PROFILE=trial
+id=$(omaspaces-chromium task create --durable Reading)
+omaspaces-chromium task goto "$id" p1 https://example.org/
+omaspaces-chromium task snapshot "$id" p1
+omaspaces-chromium task handoff "$id" p1
+omaspaces-chromium task wait "$id" 300000
+```
+
+| Command after `task` | Result |
+| --- | --- |
+| `list`, `pages ID` | Live tasks or the page labels of a task |
+| `create [--durable] NAME`, `attach ID` | New numeric ID or confirmation of attachment after restart |
+| `goto ID PAGE URL` | Navigate a named page, creating it if needed |
+| `snapshot ID PAGE`, `ax ID PAGE` | Text or accessibility tree |
+| `snapshots ID PAGE...` | Ordered group of one to four reads |
+| `fill ID PAGE TARGET TEXT`, `click ID PAGE TARGET` | Use a CSS selector or a current accessibility reference |
+| `handoff ID PAGE`, `control ID`, `wait ID MS` | Request user input, check ownership or wait up to 86,400,000 ms |
+| `finish ID [KEEP...]` | Retain only the given labels. Omitting all labels removes the task |
+
+Only the controller terminal accepts `return ID`. The foreground launcher signals waiting clients after the user returns that task. Other tasks keep waiting. A timeout ends the wait and leaves ownership unchanged. The JS client uses the same event path for `waitForControl()` in this launcher. The CEF preview retains its polling behavior.

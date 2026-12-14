@@ -12,7 +12,7 @@ use std::{
     process::{Command, Stdio},
     sync::mpsc,
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 struct Socket(PathBuf);
@@ -28,9 +28,43 @@ enum Event {
     Exit(io::Result<std::process::ExitStatus>),
 }
 
+struct Waiting {
+    id: u64,
+    deadline: Instant,
+    stream: UnixStream,
+}
+
+// Sleep until either a controller event or the first client deadline.
+fn next_event(rx: &mpsc::Receiver<Event>, waiting: &mut Vec<Waiting>) -> Option<Event> {
+    loop {
+        let now = Instant::now();
+        waiting.retain_mut(|w| {
+            if w.deadline > now {
+                return true;
+            }
+            let _ = writeln!(w.stream, "{}", json!({"error":"Still under human control"}));
+            false
+        });
+        let Some(deadline) = waiting.iter().map(|w| w.deadline).min() else {
+            return rx.recv().ok();
+        };
+        match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(event) => return Some(event),
+            Err(mpsc::RecvTimeoutError::Disconnected) => return None,
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+        }
+    }
+}
+
+pub fn socket_path(name: &str) -> io::Result<PathBuf> {
+    Ok(
+        PathBuf::from(env::var_os("XDG_RUNTIME_DIR").ok_or(io::ErrorKind::NotFound)?)
+            .join(format!("omaspaces-chromium-{name}.sock")),
+    )
+}
+
 pub fn run(mode: &str, name: &str, profile: &Path, cmd: Command) -> io::Result<()> {
-    let path = PathBuf::from(env::var_os("XDG_RUNTIME_DIR").ok_or(io::ErrorKind::NotFound)?)
-        .join(format!("omaspaces-chromium-{name}.sock"));
+    let path = socket_path(name)?;
     if mode == "nodejs" {
         return Err(Command::new("node")
             .args([
@@ -41,6 +75,7 @@ pub fn run(mode: &str, name: &str, profile: &Path, cmd: Command) -> io::Result<(
             .env("OMASPACES_PROFILE", name)
             .env("OMASPACES_SOCKET", path)
             .env("OMA_BATCH_READS", "1")
+            .env("OMA_CONTROL_EVENTS", "1")
             .exec());
     }
     fs::create_dir_all(profile)?;
@@ -121,7 +156,8 @@ exec "$@""#,
         }
     });
     println!("Ready {name}. Commands: list, show ID, return ID, quit");
-    for event in rx {
+    let mut waiting = Vec::new();
+    while let Some(event) = next_event(&rx, &mut waiting) {
         match event {
             Event::Exit(status) => {
                 return if status?.success() {
@@ -131,12 +167,28 @@ exec "$@""#,
                 };
             }
             Event::Client(mut stream, line) => {
-                let response = match serde_json::from_str(&line)
-                    .map_err(|e| e.to_string())
-                    .and_then(|msg| agent.request(&mut pipe, &msg))
-                {
-                    Ok(result) => json!({"result":result}),
-                    Err(error) => json!({"error":error}),
+                let msg = serde_json::from_str::<serde_json::Value>(&line);
+                let response = match msg {
+                    Err(e) => json!({"error":e.to_string()}),
+                    Ok(msg) => match agent.request(&mut pipe, &msg) {
+                        Ok(result)
+                            if msg["op"] == "control"
+                                && result == false
+                                && msg["waitMs"].is_u64() =>
+                        {
+                            let duration = Duration::from_millis(
+                                msg["waitMs"].as_u64().unwrap().min(86_400_000),
+                            );
+                            waiting.push(Waiting {
+                                id: msg["id"].as_u64().unwrap(),
+                                deadline: Instant::now() + duration,
+                                stream,
+                            });
+                            continue;
+                        }
+                        Ok(result) => json!({"result":result}),
+                        Err(error) => json!({"error":error}),
+                    },
                 };
                 let _ = writeln!(stream, "{response}");
             }
@@ -152,7 +204,21 @@ exec "$@""#,
                             if *op == "show" {
                                 agent.show_pending(&mut send, id)
                             } else {
-                                agent.give_back(&mut send, id)
+                                agent.give_back(&mut send, id)?;
+                                let now = Instant::now();
+                                waiting.retain_mut(|w| {
+                                    if w.id != id {
+                                        return true;
+                                    }
+                                    let reply = if w.deadline > now {
+                                        json!({"result":true})
+                                    } else {
+                                        json!({"error":"Still under human control"})
+                                    };
+                                    let _ = writeln!(w.stream, "{reply}");
+                                    false
+                                });
+                                Ok(())
                             }
                         })
                         .map(|_| json!(true)),

@@ -59,7 +59,15 @@ function task(id) {
     },
     handOff: (label = 'p1', options) => call('handoff', {id, label}, options),
     async waitForControl(options) {
-      await wait('control', {id}, 'Still under human control', {timeout: 300000, ...options})
+      if (process.env.OMA_CONTROL_EVENTS === '1') {
+        const {timeout = 300000, signal} = options
+        if (!Number.isInteger(timeout) || timeout < 0 || timeout > 86400000) {
+          throw new Error('Expected milliseconds up to 86400000')
+        }
+        await call('control', {id, waitMs: timeout}, {timeout: timeout + 1000, signal})
+      } else {
+        await wait('control', {id}, 'Still under human control', {timeout: 300000, ...options})
+      }
       return {resumed: true}
     },
     finish({keep, ...options}) {

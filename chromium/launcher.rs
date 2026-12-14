@@ -1,5 +1,6 @@
 // The downstream has its own profile root and never falls back to a system browser.
 mod agent;
+mod client;
 mod controller;
 #[path = "../src/page.rs"]
 mod page;
@@ -86,6 +87,10 @@ fn main() -> io::Result<()> {
         return Err(io::Error::other("invalid profile name"));
     }
     let mut args = env::args().skip(1);
+    let operation = args.next();
+    if operation.as_deref() == Some("task") {
+        return client::run(&name, args.collect());
+    }
     let mut cmd = Command::new(env::current_exe()?.with_file_name("chrome"));
     cmd.env("CHROME_DESKTOP", "omaspaces-chromium.desktop")
         .arg("--ozone-platform=wayland")
@@ -100,7 +105,7 @@ fn main() -> io::Result<()> {
     if let Some(colors) = palette(&source) {
         cmd.arg(format!("--omaspaces-palette={colors}"));
     }
-    match args.next().as_deref() {
+    match operation.as_deref() {
         Some(op @ ("import-bookmarks" | "export-bookmarks")) => {
             let path = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
             if args.next().is_some() {
@@ -235,7 +240,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected start, start-page, profiles, tasks, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }

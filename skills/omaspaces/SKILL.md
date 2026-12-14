@@ -40,3 +40,9 @@ Pass `{timeout, signal}` as the final options object to limit a request in milli
 Tasks are ephemeral by default. For recovery across restarts, create a task with `await createTaskSpace("Check docs", {durable: true})`. Find the new ID for your saved task in `await listTaskSpaces()`. Each entry reports `spaceId`, `name`, `durable`, `labels`, `agent` and `attached`. After a restart, use `const task = await reattachTaskSpace(id)` for your detached durable task and obtain fresh page handles.
 
 Call `await task.finish({keep: ["p1"]})` to retain only that page, or `await task.finish({keep: []})` to close the task.
+
+## Full Chromium development launcher
+
+When working with the Chromium development build, use `omaspaces-chromium` explicitly. An existing foreground `agent` controller must be running for your chosen profile. Use `task list` for current IDs and `tasks` to inspect offline checkpoints. Prefer the [native task commands](../../chromium/README.md#native-task-commands) for short operations. For a sequence of actions use `omaspaces-chromium nodejs` with the same profile and the JS examples above.
+
+After `task handoff ID PAGE`, use `task wait ID 300000` and let the user return control from their controller terminal. A timeout leaves the task with the user. After a restart, find your detached task by name and labels before running `task attach ID`. A pending handoff must be resolved by the user first.

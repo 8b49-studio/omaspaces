@@ -188,3 +188,16 @@ Run `OMA_JS_REPEAT=1 ROUNDS=30 chromium/check.sh /usr/lib/chromium/chromium` to 
 | Reattach task | 0.3525 | 1.256 |
 | First notes snapshot | 24.9505 | 64.651 |
 | Repeat notes snapshot | 1.1110 | 6.551 |
+
+### Whole-process task latency
+
+The [native command client](../chromium/client.rs) skips palette loading, browser setup and Node startup. It connects to the same foreground controller as the embedded JS client. A pending control wait uses one open request until explicit return or timeout. Returning another task leaves that request pending. The launcher test exercises this with two simultaneous handoffs.
+
+[30 paired samples](chromium-task-cli.jsonl) on system Chromium 159.0.8154.58 under private Wayland, with a concurrent local Chromium build. Each measurement starts before spawning the client and ends after reading its JSON output and process exit. Both clients read the same hidden local receipt after a trusted click. Order alternates each round. The JS script calls `useTaskSpace` before reading. The native command goes straight to the snapshot operation, which also checks ownership. This measures the two user workflows, including different request counts. The browser stays warm. Timings are not representative of a new navigation or a long-running Node session.
+
+| Command | Median ms | p95 ms |
+| --- | ---: | ---: |
+| Native task snapshot | 1.8465 | 2.331 |
+| Node script with task lookup and snapshot | 27.8980 | 31.598 |
+
+Run `OMA_CLI_ROUNDS=30 ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium` for the control. Omit the browser argument for the downstream build. The [test](../tests/chromium_cli.py) records microseconds. The table uses nearest-rank p95.

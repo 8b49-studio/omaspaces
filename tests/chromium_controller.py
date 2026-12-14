@@ -58,6 +58,8 @@ await pending.waitForControl({timeout:5000})
                         assert command("show 2") is True
                         assert command("return 2") is True
                         client("returned")
+                        from chromium_cli import check_cli
+                        check_cli(launcher, env, command)
                         assert command("list") == []
                 finally:
                     if browser.poll() is None:
@@ -66,4 +68,4 @@ await pending.waitForControl({timeout:5000})
             assert browser.returncode == 0 and not socket.exists()
             rows = json.loads(subprocess.check_output([launcher, "tasks"], env=env))
             assert len(rows) == (2 if fresh else 0)
-        print("Launcher agent passed two launches and five independent clients", flush=True)
+        print("Launcher agent passed two launches and five JS clients plus native task commands", flush=True)
