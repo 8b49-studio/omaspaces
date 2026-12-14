@@ -198,13 +198,24 @@ fn main() -> io::Result<()> {
             println!("{}", extension_plan::inspect(&from, &to)?);
             return Ok(());
         }
-        Some(mode @ ("inspect-tabs" | "pick-tabs")) => {
+        Some(
+            mode @ ("session-status" | "inspect-tabs" | "pick-tabs" | "inspect-urls" | "pick-urls"),
+        ) => {
             let path = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
             if args.next().is_some() {
-                return Err(io::Error::other("expected inspect-tabs DIR"));
+                return Err(io::Error::other("expected a single source path"));
             }
-            let rows = serde_json::Value::Array(session::inspect(&path)?).to_string();
-            if mode == "pick-tabs" {
+            if mode == "session-status" {
+                println!("{}", session::status(&path)?);
+                return Ok(());
+            }
+            let input = if matches!(mode, "inspect-urls" | "pick-urls") {
+                session::Source::Urls(&path)
+            } else {
+                session::Source::Profile(&path)
+            };
+            let rows = serde_json::Value::Array(input.inspect()?).to_string();
+            if matches!(mode, "pick-tabs" | "pick-urls") {
                 let colors = [
                     ("background", "111c18"),
                     ("foreground", "f7e8b2"),
@@ -276,7 +287,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, inspect-tabs DIR, pick-tabs DIR, inspect-extension-data SOURCE DEST, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected start, start-page, profiles, tasks, task COMMAND, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, session-status DIR, inspect-tabs DIR, pick-tabs DIR, inspect-urls FILE, pick-urls FILE, inspect-extension-data SOURCE DEST, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }

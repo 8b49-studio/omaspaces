@@ -13,7 +13,12 @@ fn request(args: &[String]) -> io::Result<Value> {
             .map_err(|_| io::Error::other("Expected numeric task ID"))
     };
     Ok(match args.as_slice() {
-        ["import-tabs", name, profile, tokens @ ..] if !tokens.is_empty() => {
+        [
+            mode @ ("import-tabs" | "import-urls"),
+            name,
+            path,
+            tokens @ ..,
+        ] if !tokens.is_empty() => {
             let saved: Vec<String>;
             let selected;
             let tokens = if let ["--selection", file] = tokens {
@@ -26,7 +31,13 @@ fn request(args: &[String]) -> io::Result<Value> {
             } else {
                 tokens
             };
-            let urls = crate::session::select(std::path::Path::new(profile), tokens)?;
+            let path = std::path::Path::new(path);
+            let input = if *mode == "import-urls" {
+                crate::session::Source::Urls(path)
+            } else {
+                crate::session::Source::Profile(path)
+            };
+            let urls = input.select(tokens)?;
             json!({"op":"importTabs","name":name,"urls":urls})
         }
         ["read", pairs @ ..] if matches!(pairs.len(), 2 | 4 | 6 | 8) => {
@@ -58,7 +69,7 @@ fn request(args: &[String]) -> io::Result<Value> {
         ["finish", key, keep @ ..] => json!({"op":"finish","id":id(key)?,"keep":keep}),
         _ => {
             return Err(io::Error::other(
-                "Unknown task command or arguments. Expected list, read ID PAGE [ID PAGE...], import-tabs NAME DIR TOKEN..., create [--durable] NAME, attach|pages|control ID, wait ID MS, snapshot|ax|handoff ID PAGE, goto|click ID PAGE ARG, fill ID PAGE TARGET TEXT, snapshots ID PAGE... or finish ID [KEEP...]",
+                "Unknown task command or arguments. Expected list, read ID PAGE [ID PAGE...], import-tabs NAME DIR TOKEN..., import-urls NAME FILE TOKEN..., create [--durable] NAME, attach|pages|control ID, wait ID MS, snapshot|ax|handoff ID PAGE, goto|click ID PAGE ARG, fill ID PAGE TARGET TEXT, snapshots ID PAGE... or finish ID [KEEP...]",
             ));
         }
     })

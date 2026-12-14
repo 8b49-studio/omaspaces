@@ -251,3 +251,40 @@ Run `python3 tests/chromium_preferences.py` with `OMA_CHROMIUM_BIN` set to the
 browser executable. This passed on stock Chromium 159.0.8154.58. The harness
 transports the packet. User-facing import, arbitrary third-party extensions,
 IndexedDB and signed-in sessions remain outside this test.
+
+### Session format and URL export
+
+The [status command](../chromium/README.md#selective-tab-import) checks up
+to eight bytes from the newest file across both session directories in
+Chromium 159.0.8154.58. The encrypted directory wins timestamp ties.
+The [regression test](../tests/chromium_sessions.py) places a synthetic v5
+header in `Sessions_Encrypted` alongside an older v3 record in `Sessions`.
+The reader reports the encrypted format and rejects direct import.
+It does not decrypt the session.
+
+A [user-provided URL list](../chromium/README.md#import-a-text-export)
+uses the same selection and lazy task flow. In one local run on stock Chromium
+159, submitting three entries through the CLI and reading the first page
+took 26.382 ms with a running controller. The duplicate collapsed and the
+second page stayed unloaded. A changed selected URL rejected the entire
+request before task creation. This measures a local fixture, excluding time
+to export or choose URLs.
+
+### Tab picker performance
+
+[12 paired runs](chromium-picker.jsonl) compared the picker at `a2233f0`
+with pagination on stock headless Chromium 159.0.8154.58 during a local build.
+Each version warmed up once. Order alternated and each operation forced layout
+through the document height. The filter interval includes counting checkbox
+nodes and searching for `/1999` among 2,000 synthetic URLs. These measurements
+exclude browser startup, file parsing and physical display latency.
+
+| Median | Previous | Paginated |
+| --- | ---: | ---: |
+| Mount through layout | 46.60 ms | 1.50 ms |
+| Filter through layout | 10.95 ms | 0.50 ms |
+| Initial checkbox count | 2,000 | 50 |
+
+The [picker tests](../tests/chromium_tab_picker.mjs) cover keyboard navigation,
+filtering, selections across pages and download order. Native Settings
+integration and downstream verification remain open.

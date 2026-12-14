@@ -1,0 +1,12 @@
+{"before":{"mount_ms":55.2,"filter_ms":10.6,"rows":2000},"after":{"mount_ms":1.8,"filter_ms":0.5,"rows":50}}
+{"after":{"mount_ms":1.4,"filter_ms":0.4,"rows":50},"before":{"mount_ms":59.4,"filter_ms":11.5,"rows":2000}}
+{"before":{"mount_ms":36.6,"filter_ms":10.3,"rows":2000},"after":{"mount_ms":1.6,"filter_ms":0.5,"rows":50}}
+{"after":{"mount_ms":1.2,"filter_ms":0.4,"rows":50},"before":{"mount_ms":44.5,"filter_ms":11,"rows":2000}}
+{"before":{"mount_ms":59,"filter_ms":13.5,"rows":2000},"after":{"mount_ms":4.2,"filter_ms":0.5,"rows":50}}
+{"after":{"mount_ms":1.3,"filter_ms":0.5,"rows":50},"before":{"mount_ms":45.8,"filter_ms":8.3,"rows":2000}}
+{"before":{"mount_ms":40.7,"filter_ms":8,"rows":2000},"after":{"mount_ms":1.6,"filter_ms":0.3,"rows":50}}
+{"after":{"mount_ms":1.3,"filter_ms":0.3,"rows":50},"before":{"mount_ms":47.4,"filter_ms":15.5,"rows":2000}}
+{"before":{"mount_ms":57.1,"filter_ms":11.5,"rows":2000},"after":{"mount_ms":1.8,"filter_ms":0.5,"rows":50}}
+{"after":{"mount_ms":1.4,"filter_ms":0.4,"rows":50},"before":{"mount_ms":68.1,"filter_ms":14.2,"rows":2000}}
+{"before":{"mount_ms":38.1,"filter_ms":8.9,"rows":2000},"after":{"mount_ms":1.7,"filter_ms":0.6,"rows":50}}
+{"after":{"mount_ms":1.2,"filter_ms":0.5,"rows":50},"before":{"mount_ms":38.9,"filter_ms":10.9,"rows":2000}}

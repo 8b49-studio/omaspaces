@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
+    io::Read,
     path::Path,
 };
 
@@ -44,15 +45,6 @@ impl Page<'_> {
 }
 
 fn parse(mut bytes: &[u8]) -> io::Result<Vec<Page<'_>>> {
-    if !bytes.starts_with(b"SNSS") {
-        return Err(invalid());
-    }
-    if number(bytes, 4)? != 3 {
-        return Err(io::Error::other(
-            "Expected an unencrypted Chromium v3 session",
-        ));
-    }
-    bytes = &bytes[8..];
     let mut marker = false;
     let mut windows = BTreeSet::new();
     let mut tabs = BTreeMap::<i32, Tab>::new();
@@ -141,57 +133,222 @@ fn parse(mut bytes: &[u8]) -> io::Result<Vec<Page<'_>>> {
     Ok(rows)
 }
 
-fn latest(profile: &Path) -> io::Result<Vec<u8>> {
-    let mut files = Vec::new();
-    for entry in fs::read_dir(profile.join("Sessions"))? {
-        let entry = entry?;
-        if let Some(timestamp) = entry
-            .file_name()
-            .to_str()
-            .and_then(|s| s.strip_prefix("Session_"))
-            .and_then(|s| s.parse::<u64>().ok())
-        {
-            files.push((timestamp, entry.path()));
+fn latest(profile: &Path) -> io::Result<fs::File> {
+    let mut newest = None;
+    // Chromium 159 stores encrypted sessions separately. Prefer them on a tie.
+    for folder in ["Sessions", "Sessions_Encrypted"] {
+        let entries = match fs::read_dir(profile.join(folder)) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
+        };
+        for entry in entries {
+            let entry = entry?;
+            if let Some(timestamp) = entry
+                .file_name()
+                .to_str()
+                .and_then(|s| s.strip_prefix("Session_"))
+                .and_then(|s| s.parse::<u64>().ok())
+            {
+                newest = newest.max(Some((timestamp, folder, entry.path())));
+            }
         }
     }
-    let (_, path) = files
-        .into_iter()
-        .max()
-        .ok_or_else(|| io::Error::other("No saved Chromium session"))?;
-    fs::read(path)
+    let (_, _, path) = newest
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "No saved Chromium session"))?;
+    fs::File::open(path)
 }
 
-pub fn inspect(profile: &Path) -> io::Result<Vec<Value>> {
-    let bytes = latest(profile)?;
-    let mut rows = parse(&bytes)?;
-    rows.sort_unstable_by_key(|r| (r.window, r.index, r.id));
-    Ok(rows
-        .into_iter()
-        .map(|r| {
-            json!({
-                "window":r.window, "index":r.index, "url":r.url, "token":r.token()
+const ALTERNATIVE: &str = "Export tab URLs to a text file.";
+
+fn header(file: &mut fs::File) -> io::Result<(&'static str, Option<i32>)> {
+    let mut bytes = Vec::with_capacity(8);
+    file.take(8).read_to_end(&mut bytes)?;
+    if bytes.starts_with(b"SNSS") {
+        Ok(("SNSS", number(&bytes, 4).ok()))
+    } else {
+        Ok(("unknown", None))
+    }
+}
+
+fn rejection(version: i32) -> Option<&'static str> {
+    match version {
+        3 => None,
+        5 => Some("encrypted"),
+        _ => Some("unsupported"),
+    }
+}
+
+pub fn status(profile: &Path) -> io::Result<Value> {
+    let (format, version, state, alternative) = match latest(profile) {
+        Ok(mut file) => {
+            let (format, version) = header(&mut file)?;
+            let (state, alternative) = match version {
+                None => ("invalid", None),
+                Some(v) => match rejection(v) {
+                    None => ("supported", None),
+                    Some(reason) => (reason, Some(ALTERNATIVE)),
+                },
+            };
+            (format, version, state, alternative)
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => ("unknown", None, "missing", None),
+        Err(e) => return Err(e),
+    };
+    Ok(json!({"format":format, "version":version, "status":state, "alternative":alternative}))
+}
+
+fn commands(profile: &Path) -> io::Result<Vec<u8>> {
+    let mut file = latest(profile)?;
+    let version = header(&mut file)?.1.ok_or_else(invalid)?;
+    if let Some(reason) = rejection(version) {
+        return Err(io::Error::other(format!(
+            "Chromium session v{version} is {reason}. {ALTERNATIVE}"
+        )));
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+pub enum Source<'a> {
+    Profile(&'a Path),
+    Urls(&'a Path),
+}
+
+impl Source<'_> {
+    fn read(&self) -> io::Result<Vec<u8>> {
+        match self {
+            Self::Profile(profile) => commands(profile),
+            Self::Urls(path) => fs::read(path),
+        }
+    }
+
+    fn pages<'a>(&self, bytes: &'a [u8]) -> io::Result<Vec<Page<'a>>> {
+        if matches!(self, Self::Profile(_)) {
+            return parse(bytes);
+        }
+        let text =
+            std::str::from_utf8(bytes).map_err(|_| io::Error::other("Expected UTF-8 URLs"))?;
+        let mut pages = Vec::new();
+        for (line, value) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+            let url = value.trim();
+            if url.is_empty() {
+                continue;
+            }
+            if !crate::checkpoints::web(url)
+                || url.chars().any(|c| c.is_whitespace() || c.is_control())
+                || url
+                    .split_once("://")
+                    .is_none_or(|(_, rest)| rest.is_empty() || rest.starts_with(['/', '?', '#']))
+            {
+                return Err(io::Error::other(format!(
+                    "Expected a web URL on line {}",
+                    line + 1
+                )));
+            }
+            let index = i32::try_from(pages.len()).map_err(|_| invalid())?;
+            pages.push(Page {
+                window: 1,
+                index,
+                id: index,
+                url,
+            });
+        }
+        if pages.is_empty() {
+            return Err(io::Error::other("Empty URL list"));
+        }
+        Ok(pages)
+    }
+
+    pub fn inspect(&self) -> io::Result<Vec<Value>> {
+        let bytes = self.read()?;
+        let mut rows = self.pages(&bytes)?;
+        rows.sort_unstable_by_key(|r| (r.window, r.index, r.id));
+        Ok(rows
+            .into_iter()
+            .map(|r| {
+                json!({
+                    "window":r.window, "index":r.index, "url":r.url, "token":r.token()
+                })
             })
-        })
-        .collect())
+            .collect())
+    }
+
+    pub fn select(&self, tokens: &[&str]) -> io::Result<Vec<String>> {
+        // Both parsers return rows in ID order. Only hash the requested tabs.
+        let bytes = self.read()?;
+        let rows = self.pages(&bytes)?;
+        let mut seen = BTreeSet::new();
+        let mut urls = Vec::new();
+        for token in tokens {
+            let row = token
+                .rsplit_once('-')
+                .and_then(|(id, _)| id.parse::<i32>().ok())
+                .and_then(|id| rows.binary_search_by_key(&id, |row| row.id).ok())
+                .map(|index| &rows[index])
+                .filter(|row| row.token() == *token)
+                .ok_or_else(|| io::Error::other("Session selection changed. Preview tabs again"))?;
+            if seen.insert(row.url) {
+                urls.push(row.url.to_owned());
+            }
+        }
+        Ok(urls)
+    }
 }
 
-pub fn select(profile: &Path, tokens: &[&str]) -> io::Result<Vec<String>> {
-    // parse returns BTreeMap iteration order. Only hash the requested tabs.
-    let bytes = latest(profile)?;
-    let rows = parse(&bytes)?;
-    let mut seen = BTreeSet::new();
-    let mut urls = Vec::new();
-    for token in tokens {
-        let row = token
-            .rsplit_once('-')
-            .and_then(|(id, _)| id.parse::<i32>().ok())
-            .and_then(|id| rows.binary_search_by_key(&id, |row| row.id).ok())
-            .map(|index| &rows[index])
-            .filter(|row| row.token() == *token)
-            .ok_or_else(|| io::Error::other("Session selection changed. Preview tabs again"))?;
-        if seen.insert(row.url) {
-            urls.push(row.url.to_owned());
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn newest_header_controls_status_and_import() -> io::Result<()> {
+        let profile =
+            std::env::temp_dir().join(format!("omaspaces-session-{}", std::process::id()));
+        fs::create_dir(&profile)?;
+        let sessions = profile.join("Sessions");
+        let missing =
+            json!({"format":"unknown","version":null,"status":"missing","alternative":null});
+        assert_eq!(status(&profile)?, missing);
+        fs::create_dir(&sessions)?;
+        assert_eq!(status(&profile)?, missing);
+        fs::write(sessions.join("Session_9"), b"SNSS\x03\0\0\0\x01\0\xff")?;
+        assert!(Source::Profile(&profile).inspect()?.is_empty());
+        let newest = sessions.join("Session_10");
+        for (version, state) in [(5_i32, "encrypted"), (42, "unsupported")] {
+            let header = [b"SNSS".as_slice(), &version.to_le_bytes()].concat();
+            fs::write(&newest, header)?;
+            let report = status(&profile)?;
+            assert_eq!(
+                report,
+                json!({"format":"SNSS","version":version,"status":state,"alternative":ALTERNATIVE})
+            );
+            for error in [
+                Source::Profile(&profile).inspect().unwrap_err(),
+                Source::Profile(&profile).select(&[]).unwrap_err(),
+            ] {
+                let message = error.to_string();
+                assert!(message.contains(state));
+                assert!(message.contains(&format!("v{version}")));
+                assert!(message.contains("Export tab URLs to a text file"));
+            }
         }
+        fs::write(&newest, b"SNSS\x03\0\0\0broken")?;
+        assert_eq!(
+            status(&profile)?,
+            json!({"format":"SNSS","version":3,"status":"supported","alternative":null})
+        );
+        assert!(Source::Profile(&profile).inspect().is_err());
+        for (bytes, format) in [
+            (b"SNSS\x03".as_slice(), "SNSS"),
+            (b"junk\x03\0\0\0", "unknown"),
+        ] {
+            fs::write(&newest, bytes)?;
+            assert_eq!(
+                status(&profile)?,
+                json!({"format":format,"version":null,"status":"invalid","alternative":null})
+            );
+        }
+        fs::remove_dir_all(profile)
     }
-    Ok(urls)
 }

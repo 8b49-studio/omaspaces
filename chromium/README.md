@@ -160,7 +160,7 @@ Only the controller terminal accepts `return ID`. The foreground launcher signal
 
 ### Selective tab import
 
-Use a closed source profile directory containing `Sessions/`. Run `omaspaces-chromium inspect-tabs DIR` to print the saved web URLs and selection tokens in window and tab order. This offline operation does not start Chromium. With a foreground controller running on a separate destination profile, pass the desired tokens in order.
+Use a closed source profile directory. Run `omaspaces-chromium session-status DIR` to check the newest numeric session across `Sessions/` and `Sessions_Encrypted/`. The result describes the header only. A supported header can still contain malformed commands. Run `omaspaces-chromium inspect-tabs DIR` to print the saved web URLs and selection tokens in window and tab order. This offline operation does not start Chromium. With a foreground controller running on a separate destination profile, pass the desired tokens in order.
 
 ```sh
 export OMASPACES_PROFILE=trial
@@ -171,7 +171,27 @@ The result is a task ID. Its labels start at `p1`. Repeated addresses are collap
 
 The client reads the newest numeric `Session_*` file again when you submit the selection. It rejects missing or changed tokens before creating any task. Repeating the same import under the same name returns the existing ID without changing ownership or attachment. A conflicting selection requires a new name. See [format coverage and results](../docs/CHROMIUM.md#saved-tab-selection).
 
+### Import a text export
+
+If the session is encrypted or unsupported, export the tab URLs from the source
+browser or paste them into a UTF-8 text file, one HTTP or HTTPS address per
+line. Blank lines are ignored. Use the same file for preview and import.
+
+```sh
+omaspaces-chromium inspect-urls urls.txt
+omaspaces-chromium pick-urls urls.txt > selection.html
+# Open selection.html locally, choose tabs and save the selection.
+OMASPACES_PROFILE=trial omaspaces-chromium task import-urls Reading urls.txt --selection "$HOME/Downloads/omaspaces-tabs.json"
+```
+
+The trial controller must be running. Import also accepts individual tokens
+from `inspect-urls`. The selection uses the order of the file. The text format
+does not preserve windows, credentials or website state.
+
 ### Graphical selection preview
+
+The picker shows 50 rows per page. Search covers all rows. Select visible
+checks all matches across pages. Clear all removes even hidden selections.
 
 Run `omaspaces-chromium pick-tabs "$source_profile" > selection.html` on a disposable source. Open that local HTML file in a browser. It contains the preview URLs. Search, select individual rows or all visible rows, then choose **Save selection**. Filtering preserves previous choices. The downloaded JSON contains only the selection tokens, ordered as in the source. Run the following command with the destination controller active.
 

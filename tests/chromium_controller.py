@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 
 
 def check_controller(origin, requests):
@@ -66,6 +67,29 @@ await pending.waitForControl({timeout:5000})
                         check_cli(launcher, env, command)
                         assert command("list") == []
 
+                        requests.clear()
+                        export = root / "export.txt"
+                        content = "".join(origin + "/saved/" + name + "\n"
+                                          for name in ("notes", "manual", "notes"))
+                        export.write_text(content)
+                        url_rows = json.loads(subprocess.check_output([launcher, "inspect-urls", export], env=env))
+                        url_selection = root / "urls.json"
+                        url_selection.write_text(json.dumps([row["token"] for row in url_rows]))
+                        url_args = ["import-urls", "Export", export, "--selection", url_selection]
+                        export.write_text(content.replace("manual", "changed"))
+                        stale = subprocess.run([launcher, "task", *url_args], env=env, capture_output=True)
+                        assert stale.returncode and b"selection changed" in stale.stderr
+                        assert command("list") == [] and not requests
+                        export.write_text(content)
+                        start = time.perf_counter_ns()
+                        imported = str(task(*url_args))
+                        assert not requests
+                        assert task("snapshot", imported, "p1") == "notes|hidden"
+                        print(json.dumps({"export_first_tab_us": (time.perf_counter_ns()-start)//1000}), flush=True)
+                        assert task("pages", imported) == ["p1", "p2"]
+                        assert str(task(*url_args)) == imported
+                        assert requests == ["/saved/notes"] and export.read_text() == content
+                        assert task("finish", imported)
                         requests.clear()
                         tokens = [preview[i]["token"] for i in (0, 1, 0)]
                         args = ["import-tabs", "Selected", source, *tokens]

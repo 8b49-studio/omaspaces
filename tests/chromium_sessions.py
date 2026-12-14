@@ -25,6 +25,8 @@ def visit(tab, index, url):
 def check(profile):
     sessions = profile / "Sessions"
     sessions.mkdir()
+    status = [LAUNCHER, "session-status", profile]
+    assert json.loads(subprocess.check_output(status))["status"] == "missing"
     src = sessions / "Session_10"
     marker = record(255)
     start = HEADER + record(9, 1, 0)
@@ -37,6 +39,10 @@ def check(profile):
         src.write_bytes(broken)
         p = subprocess.run(args, capture_output=True, timeout=5)
         assert p.returncode and not p.stdout and src.read_bytes() == broken
+    info = json.loads(subprocess.check_output(status))
+    assert info["status"] == "encrypted" and info["version"] == 5 and info["alternative"]
+    src.write_bytes(b"SNSS" + struct.pack("<i", 99))
+    assert json.loads(subprocess.check_output(status))["status"] == "unsupported"
     rows = start + record(0, 1, 7) + record(2, 7, 1)
     rows += visit(7, 0, "https://old.test/") + visit(7, 1, "https://chosen.test/#fragment")
     rows += visit(7, 2, "https://forward.test/") + record(7, 7, 1) + marker
@@ -45,6 +51,25 @@ def check(profile):
     rows += record(0, 1, 5) + visit(5, 0, "https://deleted.test/") + record(16, 5)
     src.write_bytes(rows)
     assert [r["url"] for r in json.loads(subprocess.check_output(args))] == ["https://chosen.test/#fragment"]
+
+    assert json.loads(subprocess.check_output(status))["status"] == "supported"
+    export = profile / "urls.txt"
+    export.write_bytes(b"\xef\xbb\xbfhttps://one.test/a#b\r\n\r\nhttp://two.test/\n")
+    urls = json.loads(subprocess.check_output([LAUNCHER, "inspect-urls", export]))
+    assert [r["url"] for r in urls] == ["https://one.test/a#b", "http://two.test/"]
+    assert urls[0]["token"] in subprocess.check_output([LAUNCHER, "pick-urls", export], text=True)
+    for invalid in ("", "file:///test", "https://", "https://bad host/", "https:///path"):
+        export.write_text("https://one.test/\n" + invalid if invalid else "")
+        result = subprocess.run([LAUNCHER, "inspect-urls", export], capture_output=True)
+        assert result.returncode and not result.stdout
+
+    encrypted = profile / "Sessions_Encrypted"
+    encrypted.mkdir()
+    latest = encrypted / "Session_11"
+    latest.write_bytes(b"SNSS" + struct.pack("<i", 5))
+    assert json.loads(subprocess.check_output(status))["status"] == "encrypted"
+    assert subprocess.run(args, capture_output=True).returncode
+    latest.unlink()
 
     for count in (8, 1000):
         data = bytearray(start)
