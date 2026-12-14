@@ -226,9 +226,8 @@ fn main() -> io::Result<()> {
                     ));
                 }
             };
-            let report = extension_plan::inspect(&from, &to)?;
             if mode == "inspect-extension-data" {
-                println!("{report}");
+                println!("{}", extension_plan::inspect(&from, &to)?);
                 return Ok(());
             }
             let mut session = session::status(&from)?;
@@ -250,7 +249,7 @@ fn main() -> io::Result<()> {
                 "bookmarks":transfer::count(&from.join("Bookmarks")).ok(),
                 "accountBookmarks":transfer::count(&from.join("AccountBookmarks")).ok(),
                 "history":history::preview(&from).ok().and_then(|v| v["urls"].as_u64()),
-                "extensions":report["extensions"], "session":session
+                "extensions":inventory::reinstall_options(&from, &to)?, "session":session
             });
             print!("{}", selection_html(&source, tabs.into(), Some(plan)));
             return Ok(());

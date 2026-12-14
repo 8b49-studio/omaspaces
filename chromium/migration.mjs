@@ -47,12 +47,12 @@ if (!rows.length) {
 }
 const section = document.createElement('section')
 save.after(section)
-line(section, 'h2', say('Extensions', 'Rozszerzenia'))
+line(section, 'h2', say('Extensions to reinstall', 'Rozszerzenia do ponownej instalacji'))
 const addons = line(section, 'div', '')
 addons.id = 'addons'
 const review = line(section, 'div', '')
 review.id = 'review'
-const names = new Map(plan.extensions.map(row => [row.id, row.name || row.id]))
+const names = new Map(plan.extensions.map(row => [row.id, row.name]))
 mountExtensionPicker(addons, plan.extensions, ids => {
   review.replaceChildren()
   if (!ids.length) return

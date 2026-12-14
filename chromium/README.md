@@ -250,7 +250,9 @@ generating the report for a consistent snapshot. An empty directory can stand
 in for a new destination. The report contains profile paths and may include
 URLs. Keep it local and regenerate it after a theme or source change.
 
-Only missing store extensions are selectable for manual review. Selecting an
+The picker lists only named store extensions missing from the destination.
+It omits apps, themes, shared modules and managed or unpacked entries.
+IDs are used internally for selection and store URLs. Selecting an
 entry displays a store link. Installation remains a separate user action.
 The tab download works with `task import-tabs`. For an exported list, add
 `--urls FILE` to the preview and use `task import-urls` with that file.

@@ -6,36 +6,10 @@ export function mountExtensionPicker(container, rows, onSelection) {
     review: 'Wybierz rozszerzenia do ręcznej ponownej instalacji. Wybór niczego nie instaluje.',
     search: 'Szukaj rozszerzeń', clear: 'Odznacz wszystko', selected: 'Zaznaczone',
     visible: 'Widoczne', empty: 'Brak rozszerzeń', noMatch: 'Brak pasujących rozszerzeń',
-    from: 'Wersja źródłowa', to: 'Wersja docelowa', conflicts: 'Konflikty danych',
-    unknown: 'Nieznany stan',
-    status: {
-      'not-installed': 'Brak w profilu docelowym',
-      'skip-managed': 'Pominięto rozszerzenie zarządzane',
-      'skip-unpacked': 'Pominięto rozszerzenie rozpakowane',
-      'skip-other': 'Pominięto inne źródło',
-      'version-missing': 'Brak informacji o wersji',
-      'version-mismatch': 'Różne wersje',
-      'no-data': 'Brak danych źródłowych',
-      conflict: 'Konflikt danych',
-      ready: 'Gotowe do przeniesienia danych',
-    },
   } : {
     review: 'Choose extensions for manual reinstallation. Selecting them installs nothing.',
     search: 'Search extensions', clear: 'Clear all', selected: 'Selected',
     visible: 'Visible', empty: 'No extensions', noMatch: 'No matching extensions',
-    from: 'Source version', to: 'Destination version', conflicts: 'Data conflicts',
-    unknown: 'Unknown status',
-    status: {
-      'not-installed': 'Not installed in destination',
-      'skip-managed': 'Skipped managed extension',
-      'skip-unpacked': 'Skipped unpacked extension',
-      'skip-other': 'Skipped other source',
-      'version-missing': 'Missing version information',
-      'version-mismatch': 'Version mismatch',
-      'no-data': 'No source data',
-      conflict: 'Data conflict',
-      ready: 'Ready for data transfer',
-    },
   }
 
   function element(tag, label = '') {
@@ -66,29 +40,19 @@ export function mountExtensionPicker(container, rows, onSelection) {
     entry.style.cssText = 'padding:.5em; overflow-wrap:anywhere'
     const box = element('input')
     box.type = 'checkbox'
-    box.value = row.id
-    box.disabled = row.source !== 'store' || row.status !== 'not-installed'
-    const status = Object.hasOwn(text.status, row.status) ? text.status[row.status] : text.unknown
-    entry.append(box, ' ', element('bdi', row.name || row.id), ' · ', status)
-    if (row.name) entry.append(element('br'), row.id)
-    entry.append(element('br'),
-      `${text.from}: ${row.sourceVersion ?? '—'} · ${text.to}: ${row.destinationVersion ?? '—'}`)
-    if (row.conflicts?.length) {
-      entry.append(element('br'), `${text.conflicts}: ${row.conflicts.join(', ')}`)
-    }
+    entry.append(box, ' ', element('bdi', row.name))
     list.append(entry)
-    return { entry, box, key: entry.textContent.toLowerCase() }
+    return { entry, box, id: row.id, key: entry.textContent.toLowerCase() }
   })
-  const selectable = items.filter(item => !item.box.disabled)
 
   function update(notify) {
-    const selected = selectable.filter(item => item.box.checked)
+    const selected = items.filter(item => item.box.checked)
     const visible = items.filter(item => !item.entry.hidden).length
-    count.textContent = `${text.selected}: ${selected.length} / ${selectable.length} · ${text.visible}: ${visible}`
+    count.textContent = `${text.selected}: ${selected.length} / ${items.length} · ${text.visible}: ${visible}`
     clear.disabled = !selected.length
     list.style.display = visible ? 'grid' : 'none'
     empty.hidden = !!visible
-    if (notify) onSelection(selected.map(item => item.box.value))
+    if (notify) onSelection(selected.map(item => item.id))
   }
 
   const events = new AbortController()
@@ -102,12 +66,12 @@ export function mountExtensionPicker(container, rows, onSelection) {
   search.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault()
-      selectable.find(item => !item.entry.hidden)?.box.focus()
+      items.find(item => !item.entry.hidden)?.box.focus()
     }
   }, options)
   list.addEventListener('change', () => update(true), options)
   clear.addEventListener('click', () => {
-    for (const item of selectable) item.box.checked = false
+    for (const item of items) item.box.checked = false
     update(true)
   }, options)
 

@@ -71,10 +71,14 @@ pub fn extensions(profile: &Path) -> io::Result<Vec<Value>> {
                 continue;
             }
             // Chromium extensions/common/mojom/manifest.mojom ManifestLocation.
+            let manifest = &info["manifest"];
             let source = match info["location"].as_u64() {
                 Some(4 | 8) => "unpacked",
                 Some(7 | 9) => "managed",
                 Some(5 | 10) => continue,
+                Some(1) if manifest.get("app").is_some() => "app",
+                Some(1) if manifest.get("theme").is_some() => "theme",
+                Some(1) if manifest.get("export").is_some() => "shared-module",
                 Some(1)
                     if info["from_webstore"] == true
                         && info["was_installed_by_default"] != true =>
@@ -109,6 +113,31 @@ pub fn extensions(profile: &Path) -> io::Result<Vec<Value>> {
         }
     }
     Ok(found.into_values().collect())
+}
+
+// The picker needs only names and store links. Storage conflicts belong to the detailed report.
+pub fn reinstall_options(source: &Path, destination: &Path) -> io::Result<Vec<Value>> {
+    let installed = extensions(destination)?;
+    let ids: std::collections::BTreeSet<_> = installed
+        .iter()
+        .filter_map(|row| row["id"].as_str())
+        .collect();
+    let mut options = Vec::new();
+    for row in extensions(source)? {
+        let Some(name) = row["name"].as_str().map(str::trim) else {
+            continue;
+        };
+        let id = row["id"].as_str().unwrap();
+        if row["source"] == "store"
+            && !ids.contains(id)
+            && !name.is_empty()
+            && !store_id(name)
+            && !name.starts_with("__MSG_")
+        {
+            options.push(json!({"name": name, "id": id}));
+        }
+    }
+    Ok(options)
 }
 
 pub fn inspect(profile: &Path) -> io::Result<Value> {

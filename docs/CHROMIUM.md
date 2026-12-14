@@ -293,8 +293,9 @@ integration and downstream verification remain open.
 
 The [offline view](../chromium/README.md#profile-transfer-preview) shares the
 tab picker with standalone selection. A separate [extension component](../chromium/extension-picker.mjs)
-shows version and storage conflicts, including entries excluded from manual
-store review. The [integration test](../tests/chromium_migration.mjs) uses
+shows names of missing store extensions only. Apps, themes, shared modules,
+managed and unpacked items, unnamed records and existing installations are
+excluded. Use `inspect-extension-data` for version and storage conflicts. The [integration test](../tests/chromium_migration.mjs) uses
 synthetic profiles in both languages at 360 CSS pixels, checks a v5 session,
 an account bookmark count, explicit URL selection, store destinations and zero
 page requests. Run with `OMA_PICKER_TEST=1` and Playwright available to Node.
