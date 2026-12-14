@@ -93,3 +93,14 @@ The [interleaved delay trial](chromium-delay.jsonl) used stock Arch Chromium wit
 | Subsequent | 44.5 | 43 | 84 | 89 |
 
 The fixed delay overlaps other startup work. Removing it in the Chromium experiment did not save 300 ms. Fresh-profile tail latency was higher without it. Repeat on the linked downstream with an idle host before setting a performance target. The CEF path is unchanged.
+
+### Subsequent same-site navigation
+
+The [path trial](chromium-path.jsonl) alternates two variants over 30 pairs of fresh starts and restarts per variant on stock Arch Chromium during a local build. The second form changes the path from /form to /confirm. Both variants keep the surface request and omit the startup delay. The control navigates through about:blank and waits 34 ms. The direct variant goes straight to the requested document. All 120 launches completed both hidden form receipts with trusted input and kept the foreground page visible. Each restart verified localStorage and cookie continuity.
+
+| Subsequent form, ms | Median | Nearest-rank p95 |
+| --- | ---: | ---: |
+| Intermediate blank page | 128 | 162 |
+| Direct | 52.5 | 82 |
+
+Reproduce with COMPARE_PATH=1 ROUNDS=30 and the absolute control binary passed to chromium/check.sh. The full Chromium probe now defaults to direct navigation. CEF keeps its existing workaround. These figures cover a local fixture with a frame request, not network latency, a production task service or the linked downstream.

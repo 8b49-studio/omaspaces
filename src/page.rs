@@ -70,6 +70,11 @@ fn navigate(cdp: &mut Cdp, url: &str) -> Reply {
         // Give the intermediate surface two refresh intervals to settle.
         std::thread::sleep(Duration::from_millis(34));
     }
+    navigate_direct(cdp, url)
+}
+
+// Full Chromium can explicitly request a surface before trusted input.
+pub(super) fn navigate_direct(cdp: &mut Cdp, url: &str) -> Reply {
     let previous = document(cdp)?;
     let nav = cdp("Page.navigate", json!({"url":url}))?;
     if let Some(error) = nav["errorText"].as_str() {

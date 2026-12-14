@@ -28,7 +28,7 @@ def check(root):
     env = dict(os.environ, XDG_CONFIG_HOME=str(root), XDG_STATE_HOME=str(root),
                OMASPACES_PROFILE="launch-test")
     profile = root / "omaspaces-chromium/launch-test"
-    for layout in ("vertical", "horizontal"):
+    for layout in ("compact", "vertical", "horizontal"):
         with subprocess.Popen([launcher, "tabs", layout], env=env) as browser:
             try:
                 for _ in range(200):
@@ -50,7 +50,12 @@ def check(root):
                 if browser.poll() is None:
                     browser.kill()
         prefs = json.loads((profile / "Default/Preferences").read_text())
-        assert prefs.get("vertical_tabs", {}).get("enabled", False) == (layout == "vertical")
+        tabs = prefs["vertical_tabs"]
+        assert tabs.get("enabled", False) == (layout != "horizontal")
+        if layout != "horizontal":
+            assert tabs.get("collapsed_state", False) == (layout == "compact")
+        if layout == "compact":
+            assert tabs.get("expand_on_hover", True)
 
 
 if __name__ == "__main__":

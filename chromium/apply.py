@@ -1,6 +1,7 @@
 """Apply the Linux browser identity to an extracted Chromium source tree."""
 from pathlib import Path
 import sys
+from profile_settings import apply_settings
 
 
 def replace(path, before, after, count=1):
@@ -14,15 +15,25 @@ def replace(path, before, after, count=1):
 
 def apply(root):
     chrome = root / "chrome"
+    apply_settings(chrome)
     replace(root / "base/version_info/nix/version_extra_utils.cc",
             'return "chromium-browser.desktop";', 'return "omaspaces-chromium.desktop";')
     replace(chrome / "browser/ui/startup/startup_browser_creator_impl.cc",
             "  profile_ = profile;\n\n#if BUILDFLAG(IS_WIN)", """  profile_ = profile;
   const auto oma_layout =
       command_line_->GetSwitchValueASCII("omaspaces-tabs");
-  if (oma_layout == "vertical" || oma_layout == "horizontal") {
+  if (oma_layout == "vertical" || oma_layout == "compact" ||
+      oma_layout == "horizontal") {
     profile_->GetPrefs()->SetBoolean(prefs::kVerticalTabsEnabled,
-                                     oma_layout == "vertical");
+                                     oma_layout != "horizontal");
+    if (oma_layout != "horizontal") {
+      profile_->GetPrefs()->SetBoolean(prefs::kVerticalTabsCollapsedState,
+                                       oma_layout == "compact");
+    }
+    if (oma_layout == "compact") {
+      profile_->GetPrefs()->SetBoolean(prefs::kVerticalTabsExpandOnHoverEnabled,
+                                       true);
+    }
   }
 
 #if BUILDFLAG(IS_WIN)""")

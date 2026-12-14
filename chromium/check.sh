@@ -14,6 +14,7 @@ unset DISPLAY WAYLAND_DISPLAY SWAYSOCK HYPRLAND_INSTANCE_SIGNATURE
 sha256sum "$OMA_CHROMIUM_BIN"
 cargo build --release --locked --example chromium_probe
 cargo build --manifest-path chromium/Cargo.toml --release --locked
+timeout 30 python3 tests/chromium_settings.py
 python3 tests/chromium_transfer.py
 python3 tests/chromium_extensions.py
 python3 tests/chromium_dev.py
@@ -21,4 +22,4 @@ if [[ -x $root/headless/usr/bin/sway ]]; then
   export PATH="$root/headless/usr/bin:$PATH"
   export LD_LIBRARY_PATH="$root/headless/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
-CHROMIUM_PROBE=1 ROUNDS=${ROUNDS:-3} tests/headless.sh
+OMA_CROSS_PATH=1 CHROMIUM_PROBE=1 ROUNDS=${ROUNDS:-3} tests/headless.sh

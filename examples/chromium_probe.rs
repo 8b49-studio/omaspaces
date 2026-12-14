@@ -110,9 +110,19 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
     for i in 0..2 {
         let now = if i == 0 { start } else { Instant::now() };
         let token = format!("t{}-{i}", child.id());
-        let mut run =
-            |cmd: Value| page::run(&cmd, |method, params| send(method, params, session)).unwrap();
-        run(json!({"op":"goto","arg":format!("{origin}/form?{token}")}));
+        let path = if i == 1 && std::env::var_os("OMA_CROSS_PATH").is_some() {
+            "confirm"
+        } else {
+            "form"
+        };
+        let url = format!("{origin}/{path}?{token}");
+        let mut transport = |method: &str, params| send(method, params, session);
+        if std::env::var_os("OMA_DIRECT").is_some() {
+            page::navigate_direct(&mut transport, &url).unwrap();
+        } else {
+            page::run(&json!({"op":"goto","arg":url}), &mut transport).unwrap();
+        }
+        let mut run = |cmd: Value| page::run(&cmd, &mut transport).unwrap();
         let body = run(json!({"op":"snapshot"}));
         assert!(
             body.as_str()

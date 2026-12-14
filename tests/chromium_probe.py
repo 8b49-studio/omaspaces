@@ -40,8 +40,12 @@ binary = Path.cwd() / "target/release/examples/chromium_probe"
 assert binary.is_file()
 
 
-def pair(delay):
+def pair(delay=False, direct=False):
     env = os.environ.copy()
+    if direct:
+        env["OMA_DIRECT"] = "1"
+    else:
+        env.pop("OMA_DIRECT", None)
     if delay:
         env["OMA_PROBE_DELAY"] = "1"
     else:
@@ -55,13 +59,17 @@ def pair(delay):
             rows = list(map(json.loads, proc.stdout.splitlines()))
             assert len(rows) == 2
             prior = rows[-1]["token"]
-            print(json.dumps(dict(stage=stage, delay=delay, product=rows[0]["product"], first_ms=rows[0]["ms"],
+            print(json.dumps(dict(stage=stage, delay=delay, direct=direct, product=rows[0]["product"], first_ms=rows[0]["ms"],
                                   warm_ms=rows[1]["ms"])), flush=True)
 
 
 for index in range(int(os.getenv("ROUNDS", 1))):
-    if os.getenv("COMPARE_DELAY") == "1":
+    if os.getenv("COMPARE_PATH") == "1":
+        os.environ["OMA_CROSS_PATH"] = "1"
+        pair(direct=index % 2 == 0)
+        pair(direct=index % 2 != 0)
+    elif os.getenv("COMPARE_DELAY") == "1":
         pair(index % 2 == 0)
         pair(index % 2 != 0)
     else:
-        pair("OMA_PROBE_DELAY" in os.environ)
+        pair("OMA_PROBE_DELAY" in os.environ, direct=True)

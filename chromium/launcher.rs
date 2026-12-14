@@ -97,15 +97,15 @@ fn main() -> io::Result<()> {
         }
         Some("tabs") => {
             let layout = args.next().unwrap_or_default();
-            if !matches!(layout.as_str(), "vertical" | "horizontal") {
+            if !matches!(layout.as_str(), "vertical" | "horizontal" | "compact") {
                 return Err(io::Error::other(
-                    "expected tabs vertical or tabs horizontal",
+                    "expected tabs vertical, tabs horizontal or tabs compact",
                 ));
             }
             cmd.arg(format!("--omaspaces-tabs={layout}"));
         }
         Some("settings") => {
-            cmd.arg("chrome://settings/");
+            cmd.arg("chrome://settings/people");
         }
         Some("extensions") => {
             cmd.arg("chrome://extensions/");

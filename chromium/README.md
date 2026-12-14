@@ -25,6 +25,7 @@ cd "$OMA_BUILD_ROOT/chromium-159.0.8154.58/out/Release"
 export OMASPACES_PROFILE=trial
 ./omaspaces-chromium settings
 ./omaspaces-chromium tabs vertical
+./omaspaces-chromium tabs compact
 ./omaspaces-chromium tabs horizontal
 ./omaspaces-chromium extensions
 ./omaspaces-chromium dev /absolute/path/to/unpacked-extension
@@ -58,3 +59,11 @@ Run `chromium/check-stage.sh` after compiling the launcher to test the package l
 Run `omaspaces-chromium profiles` to enumerate named local OmaSpaces profiles and the profile lists in standard Chrome and Chromium configuration directories. Run `omaspaces-chromium inspect-profile DIR` with a specific profile folder, such as a test profile's Default directory. The JSON result reports bookmark file availability and extension IDs, source, disabled state and unpacked paths when recorded. Some unpacked entries lack display names. These commands do not run on normal startup.
 
 Use `omaspaces-chromium store ID` to open a selected store listing for review. Use `omaspaces-chromium dev DIR` with a separate development profile for local code. Neither command transfers extension settings or signs in to websites.
+
+## Settings and compact tabs
+
+The downstream patch targets the People page in Settings. It shows the current Chromium profile name and directory, provides a copy button and requests four category counts only when the user clicks Profile data. The bookmark transfer row opens the native bookmark manager, where wide windows show import and export buttons and narrow windows keep the menu. The extension row opens the native extensions manager. Neither row performs a full profile migration. The offline JSON commands above are separate.
+
+Use tabs compact at startup for a collapsed vertical strip with hover expansion. Use tabs vertical to expand it or tabs horizontal to return to the tab bar. An ordinary launch leaves these layout preferences alone. The narrow-window design takes inspiration from BrowserOS Neo. No BrowserOS code or runtime is required.
+
+Run node chromium/check-settings.mjs with Node 26 to test the settings handlers with test proxies. The default downstream check also opens the actual Settings view, requests category counts, verifies the profile directory and tests all three tab preferences on a private Wayland output. A control binary checks the stock view only. The patch still needs a linked downstream run and a visual check at laptop scale.
