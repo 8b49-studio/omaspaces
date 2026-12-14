@@ -16,7 +16,10 @@ class Site(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
-        if self.path == "/home":
+        if self.path.startswith("/resume/"):
+            self.wfile.write(b"""<body><script>document.body.innerText =
+                location.pathname.split('/').pop()+'|'+localStorage.receipt</script>""")
+        elif self.path == "/home":
             self.wfile.write(b'<title>OmaSpaces probe</title><body style="background:#111c18;color:#8CD3CB;display:grid;place-items:center;font:20px monospace">OmaSpaces / Chromium test</body>')
         else:
             self.wfile.write(b"""<input aria-label="City"><button>Verify</button><output></output>
@@ -50,7 +53,9 @@ def pair(delay=False, direct=False):
         env["OMA_PROBE_DELAY"] = "1"
     else:
         env.pop("OMA_PROBE_DELAY", None)
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory() as root:
+        folder = Path(root) / "omaspaces-chromium" / "trial"
+        folder.mkdir(parents=True)
         prior = "-"
         for stage in ("fresh", "restart"):
             cmd = [binary, folder, f"http://127.0.0.1:{site.server_port}", prior]
@@ -60,7 +65,20 @@ def pair(delay=False, direct=False):
                 count = 0
             proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=60 if count else 20)
             assert proc.returncode == 0, proc.stderr[-1000:]
+            if "OMA_RESUME" in env:
+                launcher = Path.cwd() / "chromium/target/release/omaspaces-chromium"
+                def saved(name):
+                    return json.loads(subprocess.check_output([launcher, "tasks"], timeout=5,
+                        env=dict(env, XDG_CONFIG_HOME=root, OMASPACES_PROFILE=name)))
+                assert saved("other") == []
+                assert not (folder.parent / "other").exists()
+                expected = [{"label":"agent","human":False},{"label":"manual","human":True}]
+                assert saved("trial") == (expected if stage == "fresh" else [])
             rows = list(map(json.loads, proc.stdout.splitlines()))
+            if "OMA_RESUME" in env and stage == "restart":
+                result = rows.pop()
+                assert set(result) == {"list_us", "resume_us", "attached_us"}
+                print(json.dumps(result), flush=True)
             if "OMA_READ_ROUNDS" in env:
                 reads = rows.pop()
                 assert len(reads["sequential_us"]) == len(reads["parallel_us"]) == int(env.pop("OMA_READ_ROUNDS"))

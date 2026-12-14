@@ -87,18 +87,31 @@ impl TaskTab {
         })
     }
 
-    pub fn hand_off(&mut self, send: &mut Transport) -> Result<(), String> {
+    pub fn suspend(&mut self) {
         self.human.get_or_insert_with(ControlWait::default);
+    }
+
+    pub fn hand_off(&mut self, send: &mut Transport) -> Result<(), String> {
+        self.suspend();
         send("Target.activateTarget", json!({"targetId":self.target}), "")?;
         self.wait_visibility(send, "visible")
     }
 
     // Only the explicit return command may release a human-owned target.
     pub fn return_control(&mut self, send: &mut Transport) -> Result<(), String> {
+        self.return_after(send, |_, _| Ok(()))
+    }
+
+    pub fn return_after(
+        &mut self,
+        send: &mut Transport,
+        commit: impl FnOnce(&mut Transport, &str) -> Result<(), String>,
+    ) -> Result<(), String> {
         if self.human.is_none() {
             return Err("Already under agent control".into());
         }
         self.wait_visibility(send, "hidden")?;
+        commit(send, &self.session)?;
         self.human.take().unwrap().complete(true);
         Ok(())
     }

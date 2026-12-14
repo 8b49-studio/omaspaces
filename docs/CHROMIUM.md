@@ -139,3 +139,24 @@ The [stock control](chromium-tabs.jsonl) used Chromium 159 on private Wayland du
 | 1 after closing 31 | 10 | 417 | — | — |
 
 The process count returned to baseline and PSS fell by 215 MiB. The remaining 56 MiB above initial PSS warrants repeated cycles before drawing conclusions about retention. CPU seconds sum surviving processes at each sample. They exclude exited renderers. The virtual compositor logged a transient GPU command buffer failure, so this run cannot establish hardware presentation speed. Repeat on the linked downstream and on representative sites.
+
+### Saved task recovery
+
+The experimental [task controller](../chromium/tasks.rs) saves a label, a web URL and ownership per task in `omaspaces-tasks-v1.json` under the selected Chromium user data directory. One controller owns each profile. Changes replace the previous file by rename. Opening the list does not create tabs. An explicit resume opens a background page once, then reuses that tab. A pending human handoff stays unloaded until an explicit user-side open. Returning control saves the current URL and ownership before waking waiters. A failed write leaves the agent paused.
+
+The launcher exposes the read-only `tasks` command. The controller and scripted handoff actions run in the full Chromium probe. Wiring the native task controls and JS client remains open. Recovery reloads a URL via GET at an explicit checkpoint. It does not replay inputs, restore unsaved forms, preserve the JS heap, or recover an arbitrary interrupted transaction. The test covers clean restarts with a disposable profile.
+
+Run `ROUNDS=30 chromium/check.sh /usr/lib/chromium/chromium` for the control or omit the binary argument for the downstream. Each pair changes the first task URL using the history API, checkpoints it, hands the second task to the user and closes Chromium. The launcher checks ownership and an unused profile. On restart the probe verifies zero task pages before resume, one after two agent requests, the checkpoint marker and the original foreground tab. It then explicitly opens the pending task, checks that the agent remains blocked until handback, finishes both tasks and checks the empty list.
+
+The [standalone launcher trial](chromium-task-list.jsonl) measured 100 invocations per size with synthetic saved records. Median time including process startup and JSON output was 0.858 ms for two labels and 2.389 ms for 1,000 labels. Nearest-rank p95 was 1.265 and 3.093 ms respectively. Run `python3 tests/chromium_tasks.py` to repeat.
+
+[Stock Chromium 159 results](chromium-resume.jsonl) cover 30 successful pairs on private Wayland during a local build. The task measurements begin after the browser is running and the two form checks have finished. Times include reading the expected page marker for resumed and attached tasks. The first form includes process launch.
+
+| Operation | Median ms | Nearest-rank p95 ms |
+| --- | ---: | ---: |
+| Read two task records in process | 0.0275 | 0.043 |
+| Resume saved page | 28.5830 | 45.803 |
+| Reuse attached page | 0.4715 | 1.607 |
+| First form on fresh profile | 772.5000 | 938.000 |
+| First form on restart | 767.0000 | 905.000 |
+| Subsequent form | 42.0000 | 61.000 |

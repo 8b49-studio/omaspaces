@@ -14,6 +14,9 @@ unset DISPLAY WAYLAND_DISPLAY SWAYSOCK HYPRLAND_INSTANCE_SIGNATURE
 sha256sum "$OMA_CHROMIUM_BIN"
 cargo build --release --locked --example chromium_probe
 cargo build --manifest-path chromium/Cargo.toml --release --locked
+if [[ $# == 0 ]]; then
+  install -m755 chromium/target/release/omaspaces-chromium "$(dirname "$OMA_CHROMIUM_BIN")/omaspaces-chromium"
+fi
 timeout 30 python3 tests/chromium_settings.py
 python3 tests/chromium_transfer.py
 timeout 30 python3 tests/chromium_history.py
@@ -24,7 +27,7 @@ if [[ -x $root/headless/usr/bin/sway ]]; then
   export PATH="$root/headless/usr/bin:$PATH"
   export LD_LIBRARY_PATH="$root/headless/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
-OMA_READ_ROUNDS=100 OMA_HANDOFF_ROUNDS=100 OMA_CROSS_PATH=1 CHROMIUM_PROBE=1 ROUNDS=${ROUNDS:-3} tests/headless.sh
+OMA_RESUME=1 OMA_READ_ROUNDS=100 OMA_HANDOFF_ROUNDS=100 OMA_CROSS_PATH=1 CHROMIUM_PROBE=1 ROUNDS=${ROUNDS:-3} tests/headless.sh
 if [[ ${OMA_PACKAGE_AFTER_CHECK:-0} == 1 && $# == 0 ]]; then
   chromium/package-local.sh
   chromium/resources.sh >"$root/tabs-downstream.jsonl"

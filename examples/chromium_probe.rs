@@ -7,12 +7,16 @@ use std::{
     time::Instant,
 };
 
+#[path = "../chromium/checkpoints.rs"]
+mod checkpoints;
 #[path = "../src/page.rs"]
 mod page;
 #[path = "../chromium/pipe.rs"]
 mod pipe;
 #[path = "../chromium/task_tab.rs"]
 mod task_tab;
+#[path = "../chromium/tasks.rs"]
+mod tasks;
 use task_tab::TaskTab;
 
 static WINDOW_START: OnceLock<Instant> = OnceLock::new();
@@ -79,6 +83,7 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
     )
     .unwrap();
     let task = TaskTab::create(&mut send).unwrap();
+    let fresh = prior == "-";
     let mut previous = prior;
     for i in 0..2 {
         let now = if i == 0 { start } else { Instant::now() };
@@ -157,6 +162,17 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
             &mut pipe,
             front["sessionId"].as_str().unwrap(),
             rounds.parse().unwrap(),
+        );
+    }
+    if std::env::var_os("OMA_RESUME").is_some() {
+        durable(
+            &mut |m, p, s| pipe.send(m, p, s),
+            &profile,
+            &origin,
+            &first,
+            front["sessionId"].as_str().unwrap(),
+            previous.as_str(),
+            fresh,
         );
     }
     pipe.send("Browser.close", json!({}), "").unwrap();
@@ -278,5 +294,109 @@ fn reads<R: std::io::BufRead, W: std::io::Write>(
     println!(
         "{}",
         json!({"sequential_us":samples[0],"parallel_us":samples[1]})
+    );
+}
+
+fn durable(
+    send: &mut task_tab::Transport,
+    profile: &str,
+    origin: &str,
+    home: &Value,
+    front: &str,
+    token: &str,
+    fresh: bool,
+) {
+    let start = Instant::now();
+    let mut tasks = tasks::Tasks::open(profile.as_ref()).unwrap();
+    if fresh {
+        assert!(tasks.list().is_empty());
+        for label in ["agent", "manual"] {
+            tasks
+                .create(send, label, &format!("{origin}/resume/{label}"))
+                .unwrap();
+        }
+        tasks
+            .resume(send, "agent")
+            .unwrap()
+            .agent(
+                send,
+                "Runtime.evaluate",
+                json!({"expression":"history.replaceState(null,'','/resume/checkpoint')"}),
+            )
+            .unwrap();
+        tasks.save_progress(send, "agent").unwrap();
+        tasks.hand_off(send, "manual").unwrap();
+        assert!(tasks.finish(send, "manual").is_err());
+        return;
+    }
+    assert_eq!(
+        json!(tasks.list()),
+        json!([{"label":"agent","human":false,"attached":false},{"label":"manual","human":true,"attached":false}])
+    );
+    let list = start.elapsed().as_micros();
+    let pages = |send: &mut task_tab::Transport| {
+        send("Target.getTargets", json!({}), "").unwrap()["targetInfos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|t| {
+                t["type"] == "page"
+                    && t["url"]
+                        .as_str()
+                        .unwrap()
+                        .starts_with(&format!("{origin}/resume/"))
+            })
+            .count()
+    };
+    assert_eq!(pages(send), 0);
+    let read = |tab: &TaskTab, send: &mut task_tab::Transport| {
+        page::run(&json!({"op":"snapshot"}), |m, p| tab.agent(send, m, p)).unwrap()
+    };
+    let start = Instant::now();
+    let tab = tasks.resume(send, "agent").unwrap();
+    assert_eq!(read(tab, send), format!("checkpoint|{token}"));
+    let first = start.elapsed().as_micros();
+    assert_eq!(pages(send), 1);
+    let start = Instant::now();
+    let tab = tasks.resume(send, "agent").unwrap();
+    assert_eq!(read(tab, send), format!("checkpoint|{token}"));
+    let warm = start.elapsed().as_micros();
+    assert_eq!(pages(send), 1);
+    assert!(tasks.resume(send, "manual").is_err());
+    assert!(tasks.finish(send, "manual").is_err());
+    assert_eq!(pages(send), 1);
+    assert_eq!(
+        send(
+            "Runtime.evaluate",
+            json!({"expression":"document.visibilityState"}),
+            front
+        )
+        .unwrap()["result"]["value"],
+        "visible"
+    );
+    let manual = tasks.show_pending(send, "manual").unwrap();
+    assert!(manual.agent(send, "Page.reload", json!({})).is_err());
+    let wait = manual.control_wait();
+    assert_eq!(pages(send), 2);
+    send("Target.activateTarget", json!({"targetId":home}), "").unwrap();
+    assert!(wait.wait(std::time::Duration::ZERO).is_err());
+    tasks.return_control(send, "manual").unwrap();
+    wait.wait(std::time::Duration::ZERO).unwrap();
+    assert_eq!(
+        read(tasks.resume(send, "manual").unwrap(), send),
+        format!("manual|{token}")
+    );
+    for label in ["manual", "agent"] {
+        tasks.finish(send, label).unwrap();
+    }
+    assert!(
+        tasks::Tasks::open(profile.as_ref())
+            .unwrap()
+            .list()
+            .is_empty()
+    );
+    println!(
+        "{}",
+        json!({"list_us":list,"resume_us":first,"attached_us":warm})
     );
 }

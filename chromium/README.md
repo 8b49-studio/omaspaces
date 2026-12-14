@@ -83,3 +83,9 @@ Close the source profile and run `omaspaces-chromium export-history DIR OUTPUT.j
 ### Measuring concurrent work
 
 Run `ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium` for a stock control including 100 handoffs and 100 paired four-tab snapshot reads. Use `chromium/resources.sh /usr/lib/chromium/chromium` separately to measure switching, background reads and memory recovery over four minutes. Omit the browser argument to exercise the local downstream. Both use a disposable profile on a virtual output. See [measurements and limitations](../docs/CHROMIUM.md#concurrent-task-reads-and-explicit-return).
+
+### Saved tasks
+
+Run `OMASPACES_PROFILE=trial omaspaces-chromium tasks` to print saved labels and the human ownership flag as JSON. This works while the browser is closed. An unused profile returns an empty list without creating any files. The command reads the selected downstream profile only. The CEF preview uses a separate task store.
+
+The [Rust controller](tasks.rs) currently runs in the Chromium integration probe. Ordinary browsing does not create task records. Use `python3 tests/chromium_tasks.py` after building the launcher to test malformed records and measure listing overhead. See [restart results](../docs/CHROMIUM.md#saved-task-recovery) for the scope of the browser test.

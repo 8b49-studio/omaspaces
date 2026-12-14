@@ -1,0 +1,90 @@
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 954, "warm_ms": 50}
+{"attached_us": 492, "list_us": 46, "resume_us": 36857}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 966, "warm_ms": 38}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 938, "warm_ms": 63}
+{"attached_us": 1623, "list_us": 22, "resume_us": 28807}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 783, "warm_ms": 42}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 747, "warm_ms": 40}
+{"attached_us": 450, "list_us": 32, "resume_us": 29928}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 862, "warm_ms": 41}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 778, "warm_ms": 41}
+{"attached_us": 301, "list_us": 24, "resume_us": 29584}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 757, "warm_ms": 38}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 751, "warm_ms": 42}
+{"attached_us": 540, "list_us": 30, "resume_us": 27125}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 754, "warm_ms": 35}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 775, "warm_ms": 42}
+{"attached_us": 433, "list_us": 25, "resume_us": 27280}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 724, "warm_ms": 37}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 751, "warm_ms": 58}
+{"attached_us": 1607, "list_us": 28, "resume_us": 28359}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 762, "warm_ms": 45}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 755, "warm_ms": 42}
+{"attached_us": 227, "list_us": 27, "resume_us": 26219}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 751, "warm_ms": 41}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 710, "warm_ms": 44}
+{"attached_us": 509, "list_us": 29, "resume_us": 27742}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 774, "warm_ms": 38}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 911, "warm_ms": 65}
+{"attached_us": 327, "list_us": 22, "resume_us": 26517}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 829, "warm_ms": 33}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 733, "warm_ms": 48}
+{"attached_us": 433, "list_us": 32, "resume_us": 25836}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 713, "warm_ms": 38}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 705, "warm_ms": 41}
+{"attached_us": 451, "list_us": 24, "resume_us": 26795}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 752, "warm_ms": 33}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 734, "warm_ms": 50}
+{"attached_us": 1229, "list_us": 22, "resume_us": 28008}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 813, "warm_ms": 56}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 754, "warm_ms": 50}
+{"attached_us": 284, "list_us": 29, "resume_us": 24726}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 782, "warm_ms": 45}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 755, "warm_ms": 41}
+{"attached_us": 432, "list_us": 25, "resume_us": 25180}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 707, "warm_ms": 32}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 750, "warm_ms": 41}
+{"attached_us": 275, "list_us": 22, "resume_us": 25805}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 772, "warm_ms": 40}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 775, "warm_ms": 40}
+{"attached_us": 756, "list_us": 26, "resume_us": 30345}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 739, "warm_ms": 38}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 769, "warm_ms": 39}
+{"attached_us": 516, "list_us": 24, "resume_us": 25979}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 732, "warm_ms": 39}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 749, "warm_ms": 49}
+{"attached_us": 274, "list_us": 26, "resume_us": 28079}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 780, "warm_ms": 44}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 759, "warm_ms": 40}
+{"attached_us": 730, "list_us": 24, "resume_us": 31473}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 745, "warm_ms": 41}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 779, "warm_ms": 42}
+{"attached_us": 436, "list_us": 38, "resume_us": 30286}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 846, "warm_ms": 41}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 857, "warm_ms": 46}
+{"attached_us": 603, "list_us": 30, "resume_us": 31681}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 836, "warm_ms": 45}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 820, "warm_ms": 47}
+{"attached_us": 1140, "list_us": 22, "resume_us": 39526}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 854, "warm_ms": 45}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 880, "warm_ms": 40}
+{"attached_us": 333, "list_us": 27, "resume_us": 27635}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 759, "warm_ms": 43}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 770, "warm_ms": 50}
+{"attached_us": 396, "list_us": 29, "resume_us": 30895}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 750, "warm_ms": 46}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 879, "warm_ms": 55}
+{"attached_us": 450, "list_us": 29, "resume_us": 36550}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 784, "warm_ms": 42}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 821, "warm_ms": 43}
+{"attached_us": 788, "list_us": 31, "resume_us": 36069}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 754, "warm_ms": 46}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 811, "warm_ms": 42}
+{"attached_us": 693, "list_us": 35, "resume_us": 34353}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 760, "warm_ms": 45}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 898, "warm_ms": 61}
+{"attached_us": 534, "list_us": 32, "resume_us": 48228}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 879, "warm_ms": 81}
+{"stage": "fresh", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 916, "warm_ms": 56}
+{"attached_us": 752, "list_us": 43, "resume_us": 45803}
+{"stage": "restart", "delay": false, "direct": true, "product": "Chrome/159.0.8154.58", "first_ms": 905, "warm_ms": 50}

@@ -1,4 +1,5 @@
 // The downstream has its own profile root and never falls back to a system browser.
+mod checkpoints;
 mod history;
 mod inventory;
 mod transfer;
@@ -82,6 +83,19 @@ fn main() -> io::Result<()> {
             }
             return history::export(&profile, &output);
         }
+        Some("tasks") => {
+            if args.next().is_some() {
+                return Err(io::Error::other("expected tasks"));
+            }
+            let (_, rows) = checkpoints::read(&config.join("omaspaces-chromium").join(&name))
+                .map_err(io::Error::other)?;
+            let tasks: Vec<_> = rows
+                .into_iter()
+                .map(|(label, row)| serde_json::json!({"label":label,"human":row["human"]}))
+                .collect();
+            println!("{}", serde_json::Value::Array(tasks));
+            return Ok(());
+        }
         Some("profiles") => {
             if args.next().is_some() {
                 return Err(io::Error::other("expected profiles"));
@@ -153,7 +167,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected profiles, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected profiles, tasks, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }
