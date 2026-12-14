@@ -19,6 +19,20 @@ def check(root):
         proc = subprocess.run([launcher, "tasks"], env=env, capture_output=True, timeout=3)
         assert proc.returncode and not proc.stdout and file.read_bytes() == data
 
+    file.unlink()
+    groups = file.with_name("omaspaces-spaces-v1.json")
+    record = dict(name="Research", pages={"p1":"https://example.test/", "notes":"about:blank"})
+    for malformed in [record, dict(record, manual="missing"), dict(record, pages={}, manual=None),
+                      dict(record, pages={"notes":False}, manual=None)]:
+        data = json.dumps([malformed])
+        groups.write_text(data)
+        proc = subprocess.run([launcher, "tasks"], env=env, capture_output=True, timeout=3)
+        assert proc.returncode and not proc.stdout and groups.read_text() == data
+    groups.write_text(json.dumps([dict(record, manual="notes")]))
+    assert json.loads(subprocess.check_output([launcher, "tasks"], env=env, timeout=3)) == [
+        {"label":"Research", "human":True, "pages":["notes","p1"]}]
+    groups.unlink()
+
     for count in (2, 1000):
         tasks = {f"label-{i}": {"url": f"https://example.test/{i}", "human": bool(i % 2)}
                  for i in range(count)}

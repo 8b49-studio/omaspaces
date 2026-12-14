@@ -103,3 +103,5 @@ The control test runs the real launcher with a temporary Chromium test executabl
 The Arch build function amends compiler flags before GN generates Ninja files. Keep those exports in scope through the Ninja invocation. Regeneration with different flags can invalidate thousands of existing objects. Use the same build script and output tree when resuming. Set `OMA_JOBS` and `OMA_LOAD` before launch to tune parallelism. Ninja resets its displayed counter when resumed and may shrink its work queue after checking generated files. Avoid adding counters across runs.
 
 The first run of the integration check also needs Node for the [two-client Chromium exercise](../docs/CHROMIUM.md#javascript-client-with-full-chromium).
+
+The [multi-page JS recovery test](../docs/CHROMIUM.md#durable-javascript-tasks) also uses the selected profile. The offline tasks command includes a `pages` array for these groups and keeps the original response shape for single-page records. Task names can repeat. Obtain current IDs from the live controller before reattaching. The JS adapter runs in the integration probe and has no installed background service yet.

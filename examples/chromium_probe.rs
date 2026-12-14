@@ -167,7 +167,7 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
         );
     }
     if std::env::var_os("OMA_JS_AGENT").is_some() {
-        javascript(&mut pipe, &first, &origin);
+        javascript(&mut pipe, &first, &origin, &profile, fresh);
     }
     if std::env::var_os("OMA_RESUME").is_some() {
         durable(
@@ -414,6 +414,8 @@ fn javascript<R: std::io::BufRead, W: std::io::Write>(
     pipe: &mut pipe::Pipe<R, W>,
     home: &Value,
     origin: &str,
+    profile: &str,
+    fresh: bool,
 ) {
     use std::{
         fs,
@@ -421,17 +423,28 @@ fn javascript<R: std::io::BufRead, W: std::io::Write>(
         os::unix::net::{UnixListener, UnixStream},
         path::PathBuf,
     };
-    let mut agent = agent::Agent::default();
+    let mut agent = agent::Agent::open(profile.as_ref()).unwrap();
     let socket =
         PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap()).join("test-agent.sock");
     let listener = UnixListener::bind(&socket).unwrap();
-    for stage in 0..2 {
+    let stages: &[&str] = if fresh {
+        &["first", "second", "save"]
+    } else {
+        &["resume", "returned"]
+    };
+    for &stage in stages {
+        let script = if matches!(stage, "first" | "second") {
+            "tests/chromium_agent.mjs"
+        } else {
+            "tests/chromium_reconnect.mjs"
+        };
         let mut client = Command::new("node")
             .arg("src/agent.mjs")
             .env("OMASPACES_SOCKET", &socket)
             .env("OMA_TEST_ORIGIN", origin)
             .env("OMA_BATCH_READS", "1")
-            .stdin(fs::File::open("tests/chromium_agent.mjs").unwrap())
+            .env("OMA_TEST_STAGE", stage)
+            .stdin(fs::File::open(script).unwrap())
             .spawn()
             .unwrap();
         let wake = socket.clone();
@@ -454,12 +467,26 @@ fn javascript<R: std::io::BufRead, W: std::io::Write>(
             writeln!(stream, "{response}").unwrap();
         }
         assert!(done.join().unwrap().success());
-        if stage == 0 {
+        if stage == "resume" {
+            let targets = pipe.send("Target.getTargets", json!({}), "").unwrap();
+            let saved = targets["targetInfos"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|t| t["url"].as_str())
+                .filter(|u| u.starts_with(&format!("{origin}/saved/")))
+                .collect::<Vec<_>>();
+            assert_eq!(saved, [format!("{origin}/saved/notes")]);
+            agent
+                .show_pending(&mut |m, p, s| pipe.send(m, p, s), 2)
+                .unwrap();
+        }
+        if matches!(stage, "first" | "resume") {
             // Simulate the user's explicit return between two independent clients.
             pipe.send("Target.activateTarget", json!({"targetId":home}), "")
                 .unwrap();
             agent
-                .give_back(&mut |m, p, s| pipe.send(m, p, s), 1)
+                .give_back(&mut |m, p, s| pipe.send(m, p, s), if fresh { 1 } else { 2 })
                 .unwrap();
         }
     }

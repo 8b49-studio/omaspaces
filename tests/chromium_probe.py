@@ -16,7 +16,10 @@ class Site(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
-        if self.path == "/js":
+        if self.path.startswith("/saved/"):
+            self.wfile.write(b"""<body><script>document.body.innerText =
+                location.pathname.split('/').pop()+'|'+document.visibilityState</script>""")
+        elif self.path == "/js":
             self.wfile.write(b"""<input aria-label="City"><button>Confirm</button>
 <script>document.querySelector("button").onclick = e => {
 document.body.innerText=[document.querySelector("input").value,e.isTrusted,document.visibilityState].join("|")
@@ -78,6 +81,9 @@ def pair(delay=False, direct=False):
                 assert saved("other") == []
                 assert not (folder.parent / "other").exists()
                 expected = [{"label":"agent","human":False},{"label":"manual","human":True}]
+                if "OMA_JS_AGENT" in env:
+                    expected.extend([{"label":"Research","human":False,"pages":["notes","p1"]},
+                                     {"label":"Review","human":True,"pages":["p1"]}])
                 assert saved("trial") == (expected if stage == "fresh" else [])
             rows = list(map(json.loads, proc.stdout.splitlines()))
             if "OMA_RESUME" in env and stage == "restart":
@@ -86,9 +92,11 @@ def pair(delay=False, direct=False):
                 print(json.dumps(result), flush=True)
             if "OMA_JS_AGENT" in env:
                 report = rows.pop()
-                assert len(report["js_snapshot_us"]) == len(report["js_sequential_us"]) == 50
+                if stage == "fresh":
+                    assert len(report["js_snapshot_us"]) == len(report["js_sequential_us"]) == 50
+                else:
+                    assert set(report) == {"attach_us","first_read_us","warm_read_us"}
                 print(json.dumps(report), flush=True)
-                env.pop("OMA_JS_AGENT")
             if "OMA_READ_ROUNDS" in env:
                 reads = rows.pop()
                 assert len(reads["sequential_us"]) == len(reads["parallel_us"]) == int(env.pop("OMA_READ_ROUNDS"))
@@ -115,4 +123,5 @@ for index in range(int(os.getenv("ROUNDS", 1))):
         pair("OMA_PROBE_DELAY" in os.environ, direct=True)
     os.environ.pop("OMA_HANDOFF_ROUNDS", None)
     os.environ.pop("OMA_READ_ROUNDS", None)
-    os.environ.pop("OMA_JS_AGENT", None)
+    if os.getenv("OMA_JS_REPEAT") != "1":
+        os.environ.pop("OMA_JS_AGENT", None)

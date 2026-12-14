@@ -1,29 +1,137 @@
 // In-process adapter for the existing agent.mjs protocol.
 use crate::{
+    checkpoints::{self, SavedSpace},
     page,
     task_tab::{TaskTab, Transport},
+    tasks::current_url,
 };
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+};
 
-#[derive(Default)]
 pub struct Agent {
     next: u64,
     spaces: BTreeMap<u64, Space>,
+    file: PathBuf,
+    records: BTreeMap<u64, Value>,
 }
+
 struct Space {
-    name: String,
+    data: SavedSpace,
     tabs: BTreeMap<String, TaskTab>,
-    manual: Option<String>,
+    durable: bool,
+    attached: bool,
+}
+
+fn store(
+    file: &Path,
+    records: &mut BTreeMap<u64, Value>,
+    id: u64,
+    entry: Option<&SavedSpace>,
+) -> Result<(), String> {
+    let row = entry.map(|data| json!({"name":data.name,"pages":data.pages,"manual":data.manual}));
+    if records.get(&id) == row.as_ref() {
+        return Ok(());
+    }
+    // Serialize by reference. Existing groups can have hundreds of saved URLs.
+    let mut next: BTreeMap<_, _> = records.iter().map(|(key, value)| (*key, value)).collect();
+    if let Some(value) = &row {
+        next.insert(id, value);
+    } else {
+        next.remove(&id);
+    }
+    let tmp = file.with_extension("tmp");
+    fs::write(
+        &tmp,
+        serde_json::to_vec(&next.into_values().collect::<Vec<_>>()).map_err(|e| e.to_string())?,
+    )
+    .and_then(|_| fs::rename(&tmp, file))
+    .map_err(|e| e.to_string())?;
+    if let Some(value) = row {
+        records.insert(id, value);
+    } else {
+        records.remove(&id);
+    }
+    Ok(())
+}
+
+impl Space {
+    // Listing and attaching are metadata operations. Only a page request loads a URL.
+    fn load(&mut self, send: &mut Transport, label: &str) -> Result<(), String> {
+        if self.tabs.contains_key(label) {
+            return Ok(());
+        }
+        let url = self.data.pages.get(label).ok_or("Unknown page")?;
+        let tab = TaskTab::create(send)?;
+        if url != "about:blank"
+            && let Err(e) = page::navigate_direct(&mut |m, p| tab.agent(send, m, p), url)
+        {
+            let _ = tab.close(send);
+            return Err(e);
+        }
+        self.tabs.insert(label.into(), tab);
+        Ok(())
+    }
 }
 
 impl Agent {
+    pub fn open(profile: &Path) -> Result<Self, String> {
+        let (file, rows) = checkpoints::spaces(profile)?;
+        let mut agent = Self {
+            next: 0,
+            spaces: BTreeMap::new(),
+            file,
+            records: BTreeMap::new(),
+        };
+        for data in rows {
+            agent.next += 1;
+            agent.records.insert(
+                agent.next,
+                json!({"name":data.name,"pages":data.pages,"manual":data.manual}),
+            );
+            agent.spaces.insert(
+                agent.next,
+                Space {
+                    data,
+                    tabs: BTreeMap::new(),
+                    durable: true,
+                    attached: false,
+                },
+            );
+        }
+        Ok(agent)
+    }
+
+    pub fn show_pending(&mut self, send: &mut Transport, id: u64) -> Result<(), String> {
+        let space = self.spaces.get_mut(&id).ok_or("Unknown task")?;
+        let label = space.data.manual.clone().ok_or("No pending handoff")?;
+        space.load(send, &label)?;
+        space.tabs.get_mut(&label).unwrap().hand_off(send)
+    }
+
     pub fn give_back(&mut self, send: &mut Transport, id: u64) -> Result<(), String> {
         let space = self.spaces.get_mut(&id).ok_or("Unknown task")?;
-        let label = space.manual.as_ref().ok_or("No pending handoff")?;
-        space.tabs.get_mut(label).unwrap().return_control(send)?;
-        space.manual = None;
-        Ok(())
+        let label = space.data.manual.clone().ok_or("No pending handoff")?;
+        let tab = space
+            .tabs
+            .get_mut(&label)
+            .ok_or("Open the pending task first")?;
+        tab.return_after(send, |send, session| {
+            if space.durable {
+                let url = current_url(send, session)?;
+                space.data.pages.insert(label.clone(), url);
+                space.data.manual = None;
+                if let Err(e) = store(&self.file, &mut self.records, id, Some(&space.data)) {
+                    space.data.manual = Some(label);
+                    return Err(e);
+                }
+            }
+            space.data.manual = None;
+            Ok(())
+        })
     }
 
     pub fn request<R: std::io::BufRead, W: std::io::Write>(
@@ -34,66 +142,127 @@ impl Agent {
         let send: &mut Transport = &mut |m, p, s| pipe.send(m, p, s);
         let op = msg["op"].as_str().ok_or("Missing operation")?;
         if op == "create" {
-            if msg["durable"] == true {
-                return Err("Durable JS spaces are not connected yet".into());
-            }
             let name = msg["name"]
                 .as_str()
                 .filter(|n| !n.trim().is_empty())
                 .ok_or("Missing task name")?;
-            let tab = TaskTab::create(send)?;
             self.next += 1;
+            let durable = msg["durable"] == true;
+            let data = SavedSpace {
+                name: name.into(),
+                pages: BTreeMap::from([("p1".into(), "about:blank".into())]),
+                manual: None,
+            };
+            if durable {
+                store(&self.file, &mut self.records, self.next, Some(&data))?;
+            }
             self.spaces.insert(
                 self.next,
                 Space {
-                    name: name.into(),
-                    tabs: BTreeMap::from([("p1".into(), tab)]),
-                    manual: None,
+                    data,
+                    tabs: BTreeMap::new(),
+                    durable,
+                    attached: true,
                 },
             );
             return Ok(json!(self.next));
         }
         if op == "list" {
-            return Ok(Value::Array(self.spaces.iter().map(|(id,s)|{
-                json!({"spaceId":id,"name":s.name,"displayName":s.name,"durable":false,"attached":true,
-                "agent":s.manual.is_none(),"labels":s.tabs.keys().collect::<Vec<_>>()})
-            }).collect()));
+            let items = self
+                .spaces
+                .iter()
+                .map(|(id, space)| {
+                    json!({
+                        "spaceId":id, "name":space.data.name, "displayName":space.data.name,
+                        "durable":space.durable, "attached":space.attached,
+                        "agent":space.attached && space.data.manual.is_none(),
+                        "pendingHandoff":space.data.manual,
+                        "labels":space.data.pages.keys().collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+            return Ok(Value::Array(items));
         }
         let id = msg["id"].as_u64().ok_or("Missing task ID")?;
         let space = self.spaces.get_mut(&id).ok_or("Unknown task")?;
         let label = msg["label"].as_str().unwrap_or("p1");
         match op {
-            "control" => return Ok(json!(space.manual.is_none())),
-            "pages" => return Ok(json!(space.tabs.keys().collect::<Vec<_>>())),
-            _ if space.manual.is_some() => return Err("Human has control".into()),
+            "attach" => {
+                if space.data.manual.is_some() {
+                    return Err("Human has control".into());
+                }
+                if space.attached {
+                    return Err("Task already attached".into());
+                }
+                space.attached = true;
+                return Ok(json!(true));
+            }
+            _ if !space.attached => return Err("Reattach this task first".into()),
+            "control" => return Ok(json!(space.data.manual.is_none())),
+            "pages" => return Ok(json!(space.data.pages.keys().collect::<Vec<_>>())),
+            _ if space.data.manual.is_some() => return Err("Human has control".into()),
             "snapshots" => {
-                let labels = msg["labels"].as_array().ok_or("Missing page labels")?;
-                let tabs = labels
+                let labels = msg["labels"]
+                    .as_array()
+                    .filter(|a| (1..=4).contains(&a.len()))
+                    .ok_or("Expected one to four labels")?;
+                let keys = labels
                     .iter()
                     .map(|l| {
                         l.as_str()
-                            .and_then(|key| space.tabs.get(key))
+                            .filter(|k| space.data.pages.contains_key(*k))
                             .ok_or("Unknown page")
                     })
                     .collect::<Result<Vec<_>, _>>()?;
+                for key in &keys {
+                    space.load(send, key)?;
+                }
+                let tabs = keys.iter().map(|key| &space.tabs[*key]).collect::<Vec<_>>();
                 return Ok(json!(pipe.snapshots(&tabs)?));
             }
             "finish" => {
-                if !msg["keep"].as_array().is_some_and(Vec::is_empty) {
-                    return Err("Only finish with keep: [] is supported".into());
+                let keep = msg["keep"].as_array().ok_or("Missing keep")?;
+                let labels = keep
+                    .iter()
+                    .map(|key| {
+                        key.as_str()
+                            .filter(|label| space.data.pages.contains_key(*label))
+                            .ok_or("Unknown page")
+                    })
+                    .collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+                for label in space
+                    .tabs
+                    .keys()
+                    .filter(|key| !labels.contains(key.as_str()))
+                    .cloned()
+                    .collect::<Vec<_>>()
+                {
+                    space.tabs[&label].close(send)?;
+                    space.tabs.remove(&label);
                 }
-                while let Some((key, tab)) = space.tabs.first_key_value() {
-                    tab.close(send)?;
-                    let key = key.clone();
-                    space.tabs.remove(&key);
+                if labels.is_empty() {
+                    if space.durable {
+                        store(&self.file, &mut self.records, id, None)?;
+                    }
+                    self.spaces.remove(&id);
+                } else {
+                    let mut retained = space.data.pages.clone();
+                    retained.retain(|key, _| labels.contains(key.as_str()));
+                    let previous = std::mem::replace(&mut space.data.pages, retained);
+                    if space.durable
+                        && let Err(error) =
+                            store(&self.file, &mut self.records, id, Some(&space.data))
+                    {
+                        space.data.pages = previous;
+                        return Err(error);
+                    }
                 }
-                self.spaces.remove(&id);
                 return Ok(json!(true));
             }
             "goto" => {
                 let url = msg["arg"]
                     .as_str()
-                    .filter(|s| crate::checkpoints::web(s))
+                    .filter(|s| checkpoints::web(s))
                     .ok_or("Expected web URL")?;
                 if label.is_empty() {
                     return Err("Empty page label".into());
@@ -104,16 +273,40 @@ impl Agent {
                 }
                 let tab = &space.tabs[label];
                 let result = page::navigate_direct(&mut |m, p| tab.agent(send, m, p), url);
-                if new && result.is_err() && tab.close(send).is_ok() {
-                    space.tabs.remove(label);
+                if result.is_err() {
+                    if new && tab.close(send).is_ok() {
+                        space.tabs.remove(label);
+                    }
+                    return result;
+                }
+                let saved = if space.durable {
+                    current_url(send, tab.agent_session()?)?
+                } else {
+                    url.into()
+                };
+                space.data.pages.insert(label.into(), saved);
+                if space.durable {
+                    store(&self.file, &mut self.records, id, Some(&space.data))?;
                 }
                 return result;
             }
-            _ => {}
+            "snapshot" | "ax" | "waitForSelector" | "click" | "fill" | "handoff" => {}
+            _ => return Err("Unknown task operation".into()),
         }
-        let tab = space.tabs.get_mut(label).ok_or("Unknown page")?;
+        space.load(send, label)?;
+        let tab = space.tabs.get_mut(label).unwrap();
         if op == "handoff" {
-            space.manual = Some(label.into());
+            if space.durable {
+                let url = current_url(send, tab.agent_session()?)?;
+                space.data.pages.insert(label.into(), url);
+            }
+            space.data.manual = Some(label.into());
+            if space.durable
+                && let Err(e) = store(&self.file, &mut self.records, id, Some(&space.data))
+            {
+                space.data.manual = None;
+                return Err(e);
+            }
             tab.hand_off(send)?;
             return Ok(json!(true));
         }
@@ -125,5 +318,113 @@ impl Agent {
             )?;
         }
         page::run(msg, |m, p| tab.agent(send, m, p))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pipe::Pipe;
+
+    #[test]
+    fn listing_and_reattaching_do_not_open_targets() {
+        let mut agent = Agent {
+            file: PathBuf::from("/dev/null/spaces.json"),
+            records: BTreeMap::new(),
+            next: 1,
+            spaces: BTreeMap::from([(
+                1,
+                Space {
+                    data: SavedSpace {
+                        name: "Study".into(),
+                        pages: BTreeMap::from([("p1".into(), "https://example.test/".into())]),
+                        manual: None,
+                    },
+                    tabs: BTreeMap::new(),
+                    durable: true,
+                    attached: false,
+                },
+            )]),
+        };
+        let mut writes = Vec::new();
+        let mut pipe = Pipe::new(std::io::empty(), &mut writes);
+        let list = agent.request(&mut pipe, &json!({"op":"list"})).unwrap();
+        assert_eq!(list[0]["attached"], false);
+        assert!(
+            agent
+                .request(&mut pipe, &json!({"op":"snapshot","id":1}))
+                .is_err()
+        );
+        assert_eq!(
+            agent
+                .request(&mut pipe, &json!({"op":"attach","id":1}))
+                .unwrap(),
+            true
+        );
+        assert!(
+            agent
+                .request(
+                    &mut pipe,
+                    &json!({"op":"snapshots","id":1,"labels":["p1","missing"]})
+                )
+                .is_err()
+        );
+        assert!(
+            agent
+                .request(&mut pipe, &json!({"op":"finish","id":1,"keep":["missing"]}))
+                .is_err()
+        );
+        assert_eq!(
+            agent
+                .request(&mut pipe, &json!({"op":"pages","id":1}))
+                .unwrap(),
+            json!(["p1"])
+        );
+        assert!(writes.is_empty());
+    }
+
+    #[test]
+    fn failed_write_keeps_previous_records() {
+        let mut records = BTreeMap::from([(1, json!({"name":"Study"}))]);
+        let previous = records.clone();
+        assert!(store(Path::new("/dev/null/spaces.json"), &mut records, 1, None).is_err());
+        assert_eq!(records, previous);
+    }
+}
+
+#[cfg(test)]
+mod restart_tests {
+    use super::*;
+    use crate::pipe::Pipe;
+
+    #[test]
+    fn keep_survives_restart_and_manual_page_is_identifiable_without_loading() {
+        let root = std::env::temp_dir().join(format!("omaspaces-js-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let data = json!([
+            {"name":"study","pages":{"p1":"https://example.test/","notes":"https://example.test/notes"},"manual":null},
+            {"name":"review","pages":{"form":"https://example.test/form"},"manual":"form"}
+        ]);
+        fs::write(root.join("omaspaces-spaces-v1.json"), data.to_string()).unwrap();
+        let mut writes = Vec::new();
+        let mut pipe = Pipe::new(std::io::empty(), &mut writes);
+        let mut agent = Agent::open(&root).unwrap();
+        agent
+            .request(&mut pipe, &json!({"op":"attach","id":1}))
+            .unwrap();
+        agent
+            .request(&mut pipe, &json!({"op":"finish","id":1,"keep":["notes"]}))
+            .unwrap();
+        drop(agent);
+        let mut next = Agent::open(&root).unwrap();
+        let list = next.request(&mut pipe, &json!({"op":"list"})).unwrap();
+        assert_eq!(list[0]["labels"], json!(["notes"]));
+        assert_eq!(list[1]["pendingHandoff"], "form");
+        assert!(
+            next.request(&mut pipe, &json!({"op":"attach","id":2}))
+                .is_err()
+        );
+        assert!(writes.is_empty());
+        fs::remove_dir_all(root).unwrap();
     }
 }

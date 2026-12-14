@@ -144,7 +144,7 @@ The process count returned to baseline and PSS fell by 215 MiB. The remaining 56
 
 The experimental [task controller](../chromium/tasks.rs) saves a label, a web URL and ownership per task in `omaspaces-tasks-v1.json` under the selected Chromium user data directory. One controller owns each profile. Changes replace the previous file by rename. Opening the list does not create tabs. An explicit resume opens a background page once, then reuses that tab. A pending human handoff stays unloaded until an explicit user-side open. Returning control saves the current URL and ownership before waking waiters. A failed write leaves the agent paused.
 
-The launcher exposes the read-only `tasks` command. The controller and scripted handoff actions run in the full Chromium probe. Wiring the native task controls and JS client remains open. Recovery reloads a URL via GET at an explicit checkpoint. It does not replay inputs, restore unsaved forms, preserve the JS heap, or recover an arbitrary interrupted transaction. The test covers clean restarts with a disposable profile.
+The launcher exposes the read-only `tasks` command. The controller and scripted handoff actions run in the full Chromium probe. The JS client now has a separate multi-page recovery test below. Native task controls remain open. Recovery reloads a URL via GET at an explicit checkpoint. It does not replay inputs, restore unsaved forms, preserve the JS heap, or recover an arbitrary interrupted transaction. The test covers clean restarts with a disposable profile.
 
 Run `ROUNDS=30 chromium/check.sh /usr/lib/chromium/chromium` for the control or omit the binary argument for the downstream. Each pair changes the first task URL using the history API, checkpoints it, hands the second task to the user and closes Chromium. The launcher checks ownership and an unused profile. On restart the probe verifies zero task pages before resume, one after two agent requests, the checkpoint marker and the original foreground tab. It then explicitly opens the pending task, checks that the agent remains blocked until handback, finishes both tasks and checks the empty list.
 
@@ -163,8 +163,28 @@ The [standalone launcher trial](chromium-task-list.jsonl) measured 100 invocatio
 
 ### JavaScript client with full Chromium
 
-The [agent adapter](../chromium/agent.rs) runs in the isolated Chromium probe. The test uses two independent Node processes running the normal [JS client](../src/agent.mjs) against one Rust controller and one browser. The first client opens a task with two named pages, locates an input by accessibility reference, enters Unicode text and confirms a trusted click on the hidden page. Handoff suspends the whole task, including reads of the second page and closing the task. The harness explicitly simulates the user returning control. The next client finds the same task by name, verifies its original receipt and closes it. Client reconnection here requires a live controller. Durable JS spaces, keeping selected pages at finish and native return controls remain separate work.
+The [agent adapter](../chromium/agent.rs) runs in the isolated Chromium probe. The test uses two independent Node processes running the normal [JS client](../src/agent.mjs) against one Rust controller and one browser. The first client opens a task with two named pages, locates an input by accessibility reference, enters Unicode text and confirms a trusted click on the hidden page. Handoff suspends the whole task, including reads of the second page and closing the task. The harness explicitly simulates the user returning control. The next client finds the same task by name, verifies its original receipt and closes it. This first exercise keeps the controller alive. The restart exercise below replaces both the controller and the browser.
 
 Use `await task.snapshots(['notes', 'p1'])` for one to four page labels. Results follow label order. The Chromium test transport batches the reads in Rust. Other clients use individual snapshot requests. A missing page fails the group.
 
 [Stock Chromium 159 samples](chromium-js.jsonl) cover 50 pairs in alternating order on two small local pages during a concurrent build. Median JS request time fell from 0.844 ms for two sequential calls to 0.470 ms for a batch. Nearest-rank p95 was 1.874 and 1.519 ms respectively. The batch was faster in 47 pairs. Timings include the local socket and page reads, excluding Node startup and navigation. Repeat with `ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium`. The client check runs on the first launch.
+
+### Durable JavaScript tasks
+
+The [reconnect exercise](../tests/chromium_reconnect.mjs) runs the existing Node client against the Rust Chromium adapter on a private Wayland output. A fresh client creates a durable two-page task, a separate task handed to a person and a temporary task. After a clean browser restart a new client lists the two saved tasks, rejects reattachment to the pending handoff and attaches to the other task. The harness verifies that only the requested notes page was opened, then explicitly simulates the user opening and returning the pending task. Another client reads both pages in the requested order, checks selective finish and clears both tasks. The offline launcher verifies the records between launches and checks that another profile remains empty.
+
+- Use `createTaskSpace(name, {durable: true})` to opt in. Each profile has one controller. Multi-page checkpoints live in `omaspaces-spaces-v1.json` alongside the earlier single-page store. The launcher lists both formats without printing URLs.
+- After restart call `listTaskSpaces()` for current IDs. IDs are local to the controller. Use `reattachTaskSpace(spaceId)` for a detached space with no pending handoff. Listing and attaching require no browser commands. Reading a page loads it on demand. A new goto skips loading the old address.
+- `pendingHandoff` identifies the page awaiting a person. The JS client cannot authorize its own return. A scripted user-side action drives the check. The desktop controls remain open work.
+- `finish({keep: ['notes']})` retains only that page in the task. An unknown label rejects the request before closing any tabs. An empty keep list removes the task.
+- Checkpoints cover successful explicit navigation, handoff and return. A website changing its own address between checkpoints, unsent forms, page memory and interrupted writes are outside this clean-restart test.
+
+Run `OMA_JS_REPEAT=1 ROUNDS=30 chromium/check.sh /usr/lib/chromium/chromium` to exercise the JS path on every pair. The regular check includes it on the first pair only. Omit the browser argument for the local downstream.
+
+[30 profile pairs on stock Chromium 159.0.8154.58](chromium-js-resume.jsonl) completed while the downstream compiled locally. Times start inside an already running Node client with the restarted browser and controller ready. The first read includes creating a hidden tab and loading a loopback page. Raw samples are in microseconds. The table uses milliseconds and nearest-rank p95.
+
+| Operation | Median | p95 |
+| --- | ---: | ---: |
+| Reattach task | 0.3525 | 1.256 |
+| First notes snapshot | 24.9505 | 64.651 |
+| Repeat notes snapshot | 1.1110 | 6.551 |

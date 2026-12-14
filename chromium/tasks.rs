@@ -17,7 +17,7 @@ pub struct Tasks {
     live: BTreeMap<String, TaskTab>,
 }
 
-fn current_url(send: &mut Transport, session: &str) -> Result<String, String> {
+pub(crate) fn current_url(send: &mut Transport, session: &str) -> Result<String, String> {
     let frame = send("Page.getFrameTree", json!({}), session)?;
     let info = &frame["frameTree"]["frame"];
     let url = info["url"]

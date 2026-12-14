@@ -132,10 +132,15 @@ fn main() -> io::Result<()> {
             }
             let (_, rows) = checkpoints::read(&config.join("omaspaces-chromium").join(&name))
                 .map_err(io::Error::other)?;
-            let tasks: Vec<_> = rows
+            let mut tasks: Vec<_> = rows
                 .into_iter()
                 .map(|(label, row)| serde_json::json!({"label":label,"human":row["human"]}))
                 .collect();
+            let (_, spaces) = checkpoints::spaces(&config.join("omaspaces-chromium").join(&name))
+                .map_err(io::Error::other)?;
+            tasks.extend(spaces.into_iter().map(|space|{
+                serde_json::json!({"label":space.name,"human":space.manual.is_some(),"pages":space.pages.keys().collect::<Vec<_>>()})
+            }));
             println!("{}", serde_json::Value::Array(tasks));
             return Ok(());
         }
