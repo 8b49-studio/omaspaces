@@ -52,3 +52,9 @@ The native task controller, in-browser transfer UI, store installation, durable 
 ## Local Arch staging
 
 Run `chromium/check-stage.sh` after compiling the launcher to test the package layout with a disposable copy of system Chromium. For the actual build, run `makepkg` in this directory after the downstream checks pass. The package uses the local verified output and keeps the preview executable, desktop file and profile data separate from CEF. Uninstalling the preview package leaves profiles intact. Do not distribute this development package without a dependency and license review.
+
+## Profile and extension inventory
+
+Run `omaspaces-chromium profiles` to enumerate named local OmaSpaces profiles and the profile lists in standard Chrome and Chromium configuration directories. Run `omaspaces-chromium inspect-profile DIR` with a specific profile folder, such as a test profile's Default directory. The JSON result reports bookmark file availability and extension IDs, source, disabled state and unpacked paths when recorded. Some unpacked entries lack display names. These commands do not run on normal startup.
+
+Use `omaspaces-chromium store ID` to open a selected store listing for review. Use `omaspaces-chromium dev DIR` with a separate development profile for local code. Neither command transfers extension settings or signs in to websites.

@@ -25,6 +25,28 @@ def check(root, server):
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
     launcher = Path("chromium/target/release/omaspaces-chromium")
+    chrome = root / "google-chrome"
+    example = chrome / "Profile 1"
+    example.mkdir(parents=True)
+    (chrome / "Local State").write_text(json.dumps({
+        "profile": {"info_cache": {"Profile 1": {"name": "Sample"}}}
+    }))
+    listed = json.loads(subprocess.check_output([launcher, "profiles"], env=env))
+    assert listed == [{"browser": "google-chrome", "profile": "Profile 1",
+                       "name": "Sample", "path": str(example)}]
+    store = {"location": 1, "from_webstore": True, "manifest": {"name": "Example"}}
+    (example / "Preferences").write_text(json.dumps({
+        "extensions": {"settings": {"a" * 32: store, "b" * 32: {"location": 5},
+                                    "c" * 32: {"location": 7}}}
+    }))
+    (example / "Secure Preferences").write_text(json.dumps({
+        "extensions": {"settings": {"a" * 32: dict(store, disable_reasons=[1])}}
+    }))
+    inventory = json.loads(subprocess.check_output(
+        [launcher, "inspect-profile", example], env=env))
+    installed, managed = inventory["extensions"]
+    assert installed["source"] == "store" and installed["disabled"]
+    assert managed["source"] == "managed"
     source = root / "Bookmarks"
     roots = {key: {"type": "folder", "name": key, "children": [], "id": str(i)}
              for i, key in enumerate(("bookmark_bar", "other", "synced"), 1)}
@@ -69,6 +91,14 @@ chrome.bookmarks.getTree().then(tree => fetch('http://127.0.0.1:{server.server_p
                         browser.wait(timeout=5)
                     except subprocess.TimeoutExpired:
                         browser.kill()
+        profiles = json.loads(subprocess.check_output([launcher, "profiles"], env=env))
+        assert any(p["profile"] == profile and p["path"] == str(data / "Default")
+                   for p in profiles)
+        inventory = json.loads(subprocess.check_output(
+            [launcher, "inspect-profile", data / "Default"], env=env))
+        assert inventory["bookmarks"]
+        assert any(item["source"] == "unpacked" and item["directory"] == str(ext)
+                   for item in inventory["extensions"])
         if profile == "trial":
             assert source.read_text() == original
             source = root / "export.json"
