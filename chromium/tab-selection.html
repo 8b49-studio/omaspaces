@@ -32,6 +32,32 @@ input::placeholder{color:var(--fg);opacity:.85}
 button:enabled:hover{background:var(--selected);color:var(--bright)}
 :focus-visible{outline:2px solid var(--bright);outline-offset:2px}
 ::selection{background:var(--selected);color:var(--bright)}
+.transfer{max-width:76rem;padding:1.1rem 2rem;font-size:.9rem;line-height:1.35}
+.transfer h1{font-size:1.55rem;margin:.5rem 0 .25rem}
+.transfer h2{font-size:1.12rem;margin:.8rem 0 .15rem}
+.transfer p,#session{margin:.25rem 0;font-size:.85rem}
+.transfer #summary>div:first-of-type{margin:.65rem 0 .35rem;gap:.45rem}
+.transfer #summary>div:first-of-type>div{padding:.5rem .75rem;border-radius:.55rem}
+.transfer #summary b{font-size:1.15rem}
+.transfer button,.transfer input[type=search]{padding:.35rem .7rem}
+.transfer #addons,.transfer #picker{padding:.7rem .85rem;margin:.45rem 0;border-radius:.7rem}
+#addons output{align-self:center;font-size:.85rem}
+#addons summary{cursor:pointer;font-weight:600;color:var(--bright);padding:.35rem 0}
+#addons details{border-top:1px solid var(--edge)}
+#addons strong{color:var(--bright)}
+.extension-grid:not([hidden]),#review:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.22rem .6rem}
+.extension-grid label{display:flex;align-items:center;gap:.4rem;padding:.28rem .4rem;border-radius:.4rem}
+.extension-grid label[hidden]{display:none}
+#review h3{grid-column:1/-1;margin:.3rem 0;font-size:.95rem}
+#review a{padding:.15rem .4rem;font-size:.85rem}
+@media(min-width:950px){
+  .transfer header{float:right}
+  .transfer:has(#picker:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1.2rem;align-content:start}
+  .transfer:has(#picker:not([hidden])) :is(header,h1,#summary){grid-column:1/-1}
+  .transfer:has(#picker:not([hidden])) #extensions{grid-column:2;grid-row:4/7}
+  .transfer #save{justify-self:start;align-self:start}
+}
+@media(max-width:600px){.transfer{padding:.75rem}.transfer #summary>div:first-of-type{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <header>OmaSpaces</header>
 <h1></h1><p></p><main id="picker"></main><button id="save" disabled></button>

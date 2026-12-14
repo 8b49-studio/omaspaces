@@ -252,7 +252,9 @@ URLs. Keep it local and regenerate it after a theme or source change.
 
 The picker lists only named store extensions missing from the destination.
 It omits apps, themes, shared modules and managed or unpacked entries.
-IDs are used internally for selection and store URLs. Selecting an
+Enabled extensions appear first. Disabled extensions start in a collapsed
+group. Expanding it selects nothing. Collapsing it preserves explicit choices
+and shows the selected count. IDs are used internally for selection and store URLs. Selecting an
 entry displays a store link. Installation remains a separate user action.
 The tab download works with `task import-tabs`. For an exported list, add
 `--urls FILE` to the preview and use `task import-urls` with that file.

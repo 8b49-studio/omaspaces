@@ -38,6 +38,13 @@ try {
   await writeFile(join(src, 'AccountBookmarks'), JSON.stringify({
     version:1, roots:{bookmark_bar, other:folder, synced:folder},
   }))
+  for (let i=0; i<9; i++) {
+    settings['k'.repeat(31) + String.fromCharCode(97+i)] = {
+      ...entry, manifest:{name:'Example extension '+i},
+      ...(i===7 ? {state:0} : i===8 ? {disable_reasons:[1]} : {}),
+    }
+  }
+  await writeFile(join(src, 'Preferences'), JSON.stringify({extensions:{settings}}))
   const html = render()
   assert.ok(!html.includes('bookmark.test'))
   browser = await chromium.launch({executablePath:process.env.OMA_CHROMIUM_BIN || '/usr/lib/chromium/chromium'})
@@ -52,14 +59,35 @@ try {
     assert.equal(await page.locator('#summary b').nth(1).textContent(), '1')
     assert.match(await page.locator('#session').innerText(), /v5/)
     assert.equal(await page.locator('#picker input').count(), 0)
-    assert.equal(await page.locator('#summary b').last().textContent(), '1')
-    assert.deepEqual(await page.locator('#addons label').allInnerTexts().then(a => a.map(x => x.trim())), ['Daily notes'])
+    assert.equal(await page.locator('#summary b').last().textContent(), '10')
+    const visible = page.locator('#addons label:visible')
+    assert.equal(await visible.count(), 8)
+    assert.equal(await page.locator('#addons details label').count(), 2)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.setViewportSize({width:1150,height:760})
+    assert.deepEqual(await visible.first().allInnerTexts().then(a => a.map(x => x.trim())), ['Daily notes'])
     assert.ok(!(await page.locator('#addons').innerText()).includes(id))
-    await page.locator('#addons input[type=checkbox]:enabled').check()
+    await page.getByRole('checkbox', {name:'Daily notes'}).check()
     assert.equal(await page.locator('#review a').getAttribute('href'),
       'https://chromewebstore.google.com/detail/' + id)
     assert.equal(await page.locator('#review a').innerText(), 'Daily notes')
+    const toggle = page.locator('#addons summary')
+    await toggle.press('Enter')
+    assert.equal(await visible.count(), 10)
+    const disabled = page.getByRole('checkbox', {name:'Example extension 8'})
+    assert.ok(!await disabled.isChecked())
+    await disabled.check()
+    await toggle.click()
+    assert.equal(await visible.count(), 8)
+    assert.equal(await page.locator('#review a').count(), 2)
+    await toggle.click()
+    assert.ok(await disabled.isChecked())
+    for (const box of await page.locator('#addons input[type=checkbox]').all()) await box.check()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight))
+    await page.locator('#addons button').click()
+    assert.equal(await page.locator('#review a').count(), 0)
     await page.goto('about:blank')
+    await page.setViewportSize({width:360,height:740})
     await page.setContent(render('--urls', urls))
     await page.locator('#picker input[type=checkbox]').last().check()
     const download = page.waitForEvent('download')

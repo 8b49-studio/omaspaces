@@ -134,7 +134,7 @@ pub fn reinstall_options(source: &Path, destination: &Path) -> io::Result<Vec<Va
             && !store_id(name)
             && !name.starts_with("__MSG_")
         {
-            options.push(json!({"name": name, "id": id}));
+            options.push(json!({"name": name, "id": id, "disabled": row["disabled"]}));
         }
     }
     Ok(options)

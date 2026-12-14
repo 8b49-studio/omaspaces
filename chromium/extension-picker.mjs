@@ -3,11 +3,11 @@ export function mountExtensionPicker(container, rows, onSelection) {
   const doc = container.ownerDocument
   const lang = container.closest('[lang]')?.lang ?? doc.documentElement.lang
   const text = /^pl(-|$)/i.test(lang) ? {
-    review: 'Wybierz rozszerzenia do ręcznej ponownej instalacji. Wybór niczego nie instaluje.',
+    enabled: 'Włączone', disabled: 'Wyłączone',
     search: 'Szukaj rozszerzeń', clear: 'Odznacz wszystko', selected: 'Zaznaczone',
     visible: 'Widoczne', empty: 'Brak rozszerzeń', noMatch: 'Brak pasujących rozszerzeń',
   } : {
-    review: 'Choose extensions for manual reinstallation. Selecting them installs nothing.',
+    enabled: 'Enabled', disabled: 'Disabled',
     search: 'Search extensions', clear: 'Clear all', selected: 'Selected',
     visible: 'Visible', empty: 'No extensions', noMatch: 'No matching extensions',
   }
@@ -33,25 +33,39 @@ export function mountExtensionPicker(container, rows, onSelection) {
   toolbar.append(search, clear)
   const count = element('output')
   const empty = element('div', rows.length ? text.noMatch : text.empty)
-  const list = element('div')
-  list.style.cssText = 'overflow:auto; max-height:min(45vh, 30em); border:1px solid var(--edge,GrayText); border-radius:.65rem'
+  const heading = element('strong')
+  const details = element('details')
+  const summary = element('summary')
+  const enabled = element('div')
+  const disabled = element('div')
+  enabled.className = disabled.className = 'extension-grid'
+  details.append(summary, disabled)
   const items = rows.map(row => {
     const entry = element('label')
-    entry.style.cssText = 'padding:.5em; overflow-wrap:anywhere'
+    entry.style.overflowWrap = 'anywhere'
     const box = element('input')
     box.type = 'checkbox'
     entry.append(box, ' ', element('bdi', row.name))
-    list.append(entry)
-    return { entry, box, id: row.id, key: entry.textContent.toLowerCase() }
+    const group = row.disabled ? disabled : enabled
+    group.append(entry)
+    return { entry, box, group, id: row.id, key: entry.textContent.toLowerCase() }
   })
 
   function update(notify) {
     const selected = items.filter(item => item.box.checked)
-    const visible = items.filter(item => !item.entry.hidden).length
+    const matches = items.filter(item => !item.entry.hidden)
+    const active = matches.filter(item => item.group === enabled).length
+    const inactive = matches.length - active
+    const checked = selected.filter(item => item.group === disabled).length
+    heading.textContent = text.enabled + ' (' + active + ')'
+    heading.hidden = enabled.hidden = !active
+    details.hidden = !inactive
+    summary.textContent = text.disabled + ' (' + inactive + ')' +
+      (checked ? ' · ' + text.selected + ': ' + checked : '')
+    const visible = active + (details.open ? inactive : 0)
     count.textContent = `${text.selected}: ${selected.length} / ${items.length} · ${text.visible}: ${visible}`
     clear.disabled = !selected.length
-    list.style.display = visible ? 'grid' : 'none'
-    empty.hidden = !!visible
+    empty.hidden = !!matches.length
     if (notify) onSelection(selected.map(item => item.id))
   }
 
@@ -60,22 +74,26 @@ export function mountExtensionPicker(container, rows, onSelection) {
   search.addEventListener('input', () => {
     const query = search.value.trim().toLowerCase()
     for (const item of items) item.entry.hidden = !item.key.includes(query)
-    list.scrollTop = 0
+
     update(false)
   }, options)
   search.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault()
-      items.find(item => !item.entry.hidden)?.box.focus()
+      const first = enabled.querySelector('label:not([hidden]) input')
+      if (first) first.focus()
+      else if (!details.hidden) summary.focus()
     }
   }, options)
-  list.addEventListener('change', () => update(true), options)
+  details.addEventListener('toggle', () => update(false), options)
+  for (const group of [enabled, disabled]) group.addEventListener('change', () => update(true), options)
   clear.addEventListener('click', () => {
     for (const item of items) item.box.checked = false
     update(true)
   }, options)
 
-  root.append(element('div', text.review), toolbar, count, empty, list)
+  toolbar.append(count)
+  root.append(toolbar, empty, heading, enabled, details)
   update(false)
   container.append(root)
   return () => {

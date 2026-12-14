@@ -1,5 +1,6 @@
 // Optional sections in the offline preview. Only explicit store links leave the page.
 const say = (en, polish) => pl ? polish : en
+document.body.classList.add('transfer')
 document.title = 'OmaSpaces · ' + say('Profile transfer', 'Przenoszenie profilu')
 document.querySelector('h1').textContent = say('Review your transfer', 'Sprawdź dane do przeniesienia')
 const summary = document.createElement('section')
@@ -26,7 +27,7 @@ for (const [label, value] of [
 }
 line(summary, 'small', say('Bookmark and history counts are for reference only. No site logins are transferred.',
   'Zakładki i historia są tu tylko zliczane. Logowania do stron nie są przenoszone.'))
-line(summary, 'h2', say('Tabs', 'Karty'))
+if (rows.length) line(summary, 'h2', say('Tabs', 'Karty'))
 const status = plan.session.status
 const reason = {
   missing: say('No saved session.', 'Brak zapisanej sesji.'),
@@ -46,8 +47,11 @@ if (!rows.length) {
     'Aby wybrać karty, wskaż plik z adresami przez --urls PLIK.')
 }
 const section = document.createElement('section')
+section.id = 'extensions'
 save.after(section)
 line(section, 'h2', say('Extensions to reinstall', 'Rozszerzenia do ponownej instalacji'))
+line(section, 'small', say('Select names to see store links. Nothing installs automatically.',
+  'Zaznacz nazwy, aby wyświetlić linki do sklepu. Instalacja jest ręczna.'))
 const addons = line(section, 'div', '')
 addons.id = 'addons'
 const review = line(section, 'div', '')
