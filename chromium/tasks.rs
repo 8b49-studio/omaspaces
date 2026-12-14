@@ -2,7 +2,7 @@
 use crate::{
     checkpoints::web,
     page,
-    task_tab::{TaskTab, Transport},
+    task_tab::{TaskTab, Transport, current_url},
 };
 use serde_json::{Value, json};
 use std::{
@@ -15,20 +15,6 @@ pub struct Tasks {
     file: PathBuf,
     saved: BTreeMap<String, Value>,
     live: BTreeMap<String, TaskTab>,
-}
-
-pub(crate) fn current_url(send: &mut Transport, session: &str) -> Result<String, String> {
-    let frame = send("Page.getFrameTree", json!({}), session)?;
-    let info = &frame["frameTree"]["frame"];
-    let url = info["url"]
-        .as_str()
-        .filter(|s| web(s))
-        .ok_or("No resumable URL")?;
-    Ok(format!(
-        "{}{}",
-        url,
-        info["urlFragment"].as_str().unwrap_or_default()
-    ))
 }
 
 impl Tasks {

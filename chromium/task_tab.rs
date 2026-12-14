@@ -150,6 +150,20 @@ impl Drop for TaskTab {
     }
 }
 
+pub(crate) fn current_url(send: &mut Transport, session: &str) -> Result<String, String> {
+    let frame = send("Page.getFrameTree", json!({}), session)?;
+    let info = &frame["frameTree"]["frame"];
+    let url = info["url"]
+        .as_str()
+        .filter(|s| crate::checkpoints::web(s))
+        .ok_or("No resumable URL")?;
+    Ok(format!(
+        "{}{}",
+        url,
+        info["urlFragment"].as_str().unwrap_or_default()
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

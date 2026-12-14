@@ -2,8 +2,7 @@
 use crate::{
     checkpoints::{self, SavedSpace},
     page,
-    task_tab::{TaskTab, Transport},
-    tasks::current_url,
+    task_tab::{TaskTab, Transport, current_url},
 };
 use serde_json::{Value, json};
 use std::{
@@ -14,6 +13,7 @@ use std::{
 
 pub struct Agent {
     next: u64,
+    landing: Option<String>,
     spaces: BTreeMap<u64, Space>,
     file: PathBuf,
     records: BTreeMap<u64, Value>,
@@ -82,6 +82,7 @@ impl Agent {
         let (file, rows) = checkpoints::spaces(profile)?;
         let mut agent = Self {
             next: 0,
+            landing: None,
             spaces: BTreeMap::new(),
             file,
             records: BTreeMap::new(),
@@ -105,6 +106,10 @@ impl Agent {
         Ok(agent)
     }
 
+    pub fn set_landing(&mut self, target: String) {
+        self.landing = Some(target);
+    }
+
     pub fn show_pending(&mut self, send: &mut Transport, id: u64) -> Result<(), String> {
         let space = self.spaces.get_mut(&id).ok_or("Unknown task")?;
         let label = space.data.manual.clone().ok_or("No pending handoff")?;
@@ -119,6 +124,17 @@ impl Agent {
             .tabs
             .get_mut(&label)
             .ok_or("Open the pending task first")?;
+        if let Some(target) = &self.landing
+            && send("Target.activateTarget", json!({"targetId":target}), "").is_err()
+        {
+            let fresh = send("Target.createTarget", json!({"url":"about:blank"}), "")?;
+            self.landing = Some(
+                fresh["targetId"]
+                    .as_str()
+                    .ok_or("Missing landing tab")?
+                    .into(),
+            );
+        }
         tab.return_after(send, |send, session| {
             if space.durable {
                 let url = current_url(send, session)?;
@@ -332,6 +348,7 @@ mod tests {
             file: PathBuf::from("/dev/null/spaces.json"),
             records: BTreeMap::new(),
             next: 1,
+            landing: None,
             spaces: BTreeMap::from([(
                 1,
                 Space {

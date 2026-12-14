@@ -88,7 +88,7 @@ Run `ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium` for a stock control 
 
 Run `OMASPACES_PROFILE=trial omaspaces-chromium tasks` to print saved labels and the human ownership flag as JSON. This works while the browser is closed. An unused profile returns an empty list without creating any files. The command reads the selected downstream profile only. The CEF preview uses a separate task store.
 
-The [Rust controller](tasks.rs) currently runs in the Chromium integration probe. Ordinary browsing does not create task records. Use `python3 tests/chromium_tasks.py` after building the launcher to test malformed records and measure listing overhead. See [restart results](../docs/CHROMIUM.md#saved-task-recovery) for the scope of the browser test.
+The earlier [single-page controller](tasks.rs) runs in the Chromium integration probe. Ordinary browsing does not create task records. Use `python3 tests/chromium_tasks.py` after building the launcher to test malformed records and measure listing overhead. See [restart results](../docs/CHROMIUM.md#saved-task-recovery) for the scope of the browser test.
 
 ### Omarchy start page
 
@@ -104,4 +104,29 @@ The Arch build function amends compiler flags before GN generates Ninja files. K
 
 The first run of the integration check also needs Node for the [two-client Chromium exercise](../docs/CHROMIUM.md#javascript-client-with-full-chromium).
 
-The [multi-page JS recovery test](../docs/CHROMIUM.md#durable-javascript-tasks) also uses the selected profile. The offline tasks command includes a `pages` array for these groups and keeps the original response shape for single-page records. Task names can repeat. Obtain current IDs from the live controller before reattaching. The JS adapter runs in the integration probe and has no installed background service yet.
+The [multi-page JS recovery test](../docs/CHROMIUM.md#durable-javascript-tasks) also uses the selected profile. The offline tasks command includes a `pages` array for these groups and keeps the original response shape for single-page records. Task names can repeat. Obtain current IDs from the live controller before reattaching. The launcher and integration probe share the same multi-page adapter.
+
+### Foreground agent controller
+
+Start a dedicated test profile with no running browser for that profile. Keep this terminal open. The launcher owns the browser pipe and accepts user commands here.
+
+```sh
+OMASPACES_PROFILE=trial omaspaces-chromium agent
+```
+
+After the ready message, run a script in another terminal. Node 22 or later runs the embedded client. Each call to `nodejs` starts a new Node process and reuses the same browser and tabs.
+
+```sh
+OMASPACES_PROFILE=trial omaspaces-chromium nodejs <<'JS'
+const task = await createTaskSpace('Reading', {durable: true})
+await task.page().goto('https://example.org/')
+console.log(task.spaceId, await task.page().snapshot())
+await task.handOff()
+await task.waitForControl()
+console.log(await task.page().snapshot())
+JS
+```
+
+In the first terminal, type `list` to see current IDs. Use `return 1` with the actual ID to switch back to the initial tab and let the script continue. Use `quit` for a clean browser shutdown. After restart use `show 1` with the current ID to reopen a pending handoff before returning it. Reattach a detached task from a new script with `reattachTaskSpace(id)`. The original JavaScript process and its call stack do not resume after browser exit.
+
+The [launcher check](../tests/chromium_controller.py) runs two browser sessions and five client processes on private Wayland. It exercises trusted input, batch reads, explicit return, a pending handoff across restart, duplicate controller rejection and socket cleanup. Run `ROUNDS=1 chromium/check.sh /usr/lib/chromium/chromium` for stock Chromium or omit the path to exercise the local build. The check scripts the terminal commands. Native panel controls remain pending.

@@ -1,4 +1,11 @@
 // The downstream has its own profile root and never falls back to a system browser.
+mod agent;
+mod controller;
+#[path = "../src/page.rs"]
+mod page;
+mod pipe;
+pub mod task_tab;
+static WINDOW_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 mod checkpoints;
 mod history;
 mod inventory;
@@ -126,6 +133,19 @@ fn main() -> io::Result<()> {
             }
             cmd.arg(page);
         }
+        Some(mode @ ("agent" | "nodejs")) => {
+            if args.next().is_some() {
+                return Err(io::Error::other(
+                    "expected agent or nodejs without arguments",
+                ));
+            }
+            return controller::run(
+                mode,
+                &name,
+                &config.join("omaspaces-chromium").join(&name),
+                cmd,
+            );
+        }
         Some("tasks") => {
             if args.next().is_some() {
                 return Err(io::Error::other("expected tasks"));
@@ -215,7 +235,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected start, start-page, profiles, tasks, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
+                "expected start, start-page, profiles, tasks, agent, nodejs, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE, export-history DIR OUTPUT or a web URL",
             ));
         }
     }

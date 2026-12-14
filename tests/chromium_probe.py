@@ -111,6 +111,10 @@ def pair(delay=False, direct=False):
                                   warm_ms=rows[1]["ms"])), flush=True)
 
 
+if os.getenv("OMA_JS_AGENT") and os.getenv("OMA_CHROMIUM_BIN"):
+    from chromium_controller import check_controller
+    check_controller(f"http://127.0.0.1:{site.server_port}")
+
 for index in range(int(os.getenv("ROUNDS", 1))):
     if os.getenv("COMPARE_PATH") == "1":
         os.environ["OMA_CROSS_PATH"] = "1"

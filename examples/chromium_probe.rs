@@ -424,6 +424,7 @@ fn javascript<R: std::io::BufRead, W: std::io::Write>(
         path::PathBuf,
     };
     let mut agent = agent::Agent::open(profile.as_ref()).unwrap();
+    agent.set_landing(home.as_str().unwrap().into());
     let socket =
         PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap()).join("test-agent.sock");
     let listener = UnixListener::bind(&socket).unwrap();
@@ -483,8 +484,6 @@ fn javascript<R: std::io::BufRead, W: std::io::Write>(
         }
         if matches!(stage, "first" | "resume") {
             // Simulate the user's explicit return between two independent clients.
-            pipe.send("Target.activateTarget", json!({"targetId":home}), "")
-                .unwrap();
             agent
                 .give_back(&mut |m, p, s| pipe.send(m, p, s), if fresh { 1 } else { 2 })
                 .unwrap();

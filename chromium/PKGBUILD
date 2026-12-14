@@ -14,7 +14,7 @@ depends=(sqlite alsa-lib at-spi2-core cairo dbus expat glib2 glibc gtk3 hicolor-
          brotli dav1d double-conversion flac fontconfig freetype2 harfbuzz
          highway libdrm libjpeg-turbo libwebp libxml2 libxslt openh264 opus
          simdutf minizip zstd)
-optdepends=('qt6-base: Qt desktop integration' 'pipewire: Wayland screen sharing')
+optdepends=('nodejs: run JavaScript agent clients' 'qt6-base: Qt desktop integration' 'pipewire: Wayland screen sharing')
 
 package() {
   local root=${OMA_BUILD_ROOT:-"$HOME/Projects/omaspaces-chromium-build"}
