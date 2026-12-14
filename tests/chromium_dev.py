@@ -83,11 +83,14 @@ const frame = document.createElement("iframe");
 frame.src = chrome.runtime.getURL("test.html");
 document.body.append(frame);
 """)
-    extension_id = None
+    launcher = Path(__file__).parent.parent / "chromium/target/release/omaspaces-chromium"
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-    for profile, build, previous in (
-        ("dev", 1, None), ("dev", 2, 1), ("dev", 2, 2), ("clean", 2, None)
-    ):
+
+    def launch(profile, build, previous, old_id=None, changed=None):
+        preview = json.loads(subprocess.check_output(
+            [launcher, "inspect-dev", server.extension] + ([old_id] if old_id else [])))
+        assert preview["changed"] == changed, preview
+        extension_id = preview["predictedId"]
         write_build(server, build)
         args = [
             os.environ.get("OMA_CHROMIUM_BIN", "/usr/lib/chromium/chromium"),
@@ -98,16 +101,33 @@ document.body.append(frame);
         with subprocess.Popen(args, env=env) as browser:
             try:
                 result = server.reports.get(timeout=8)
-                extension_id = extension_id or result[0]
                 if not extension_id or result != [extension_id, build, previous, previous]:
                     raise RuntimeError(f"Unexpected extension state {result}")
                 print(profile, result, flush=True)
+                return extension_id
             finally:
                 browser.terminate()
                 try:
                     browser.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     browser.kill()
+
+    first = launch("dev", 1, None)
+    launch("dev", 2, 1, first, False)
+    launch("dev", 2, 2, first, False)
+    launch("clean", 2, None, first, False)
+    old = server.extension
+    server.extension = old.rename(root / "moved")
+    missing = subprocess.run([launcher, "inspect-dev", old], capture_output=True)
+    assert missing.returncode and b"missing" in missing.stderr
+    launch("dev", 3, None, first, True)
+
+    # A fixed fixture key makes the ID independent of the checkout path.
+    manifest["key"] = "T21hU3BhY2VzIGZpeHR1cmU="
+    (server.extension / "manifest.json").write_text(json.dumps(manifest))
+    stable = launch("keyed", 4, None)
+    server.extension = server.extension.rename(root / "moved again")
+    launch("keyed", 5, 4, stable, False)
 
 
 if __name__ == "__main__":

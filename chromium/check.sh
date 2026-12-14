@@ -18,6 +18,7 @@ timeout 30 python3 tests/chromium_settings.py
 python3 tests/chromium_transfer.py
 python3 tests/chromium_extensions.py
 python3 tests/chromium_dev.py
+timeout 35 python3 tests/chromium_reload.py
 if [[ -x $root/headless/usr/bin/sway ]]; then
   export PATH="$root/headless/usr/bin:$PATH"
   export LD_LIBRARY_PATH="$root/headless/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

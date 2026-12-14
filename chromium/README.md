@@ -67,3 +67,9 @@ The downstream patch targets the People page in Settings. It shows the current C
 Use tabs compact at startup for a collapsed vertical strip with hover expansion. Use tabs vertical to expand it or tabs horizontal to return to the tab bar. An ordinary launch leaves these layout preferences alone. The narrow-window design takes inspiration from BrowserOS Neo. No BrowserOS code or runtime is required.
 
 Run node chromium/check-settings.mjs with Node 26 to test the settings handlers with test proxies. The default downstream check also opens the actual Settings view, requests category counts, verifies the profile directory and tests all three tab preferences on a private Wayland output. A control binary checks the stock view only. The patch still needs a linked downstream run and a visual check at laptop scale.
+
+### Moving and reloading local extensions
+
+Use `omaspaces-chromium inspect-dev DIR [PREVIOUS_ID]` before launching a moved checkout. The command reads the manifest without opening a browser, reports the predicted ID and compares it with an optional previous ID. A true changed field means Chromium may see a different extension with empty storage. The estimate uses the decoded manifest key when present or the absolute Linux path otherwise. Use a plain directory path without symlinks or parent components. Chromium may normalize aliases differently. The preview expects strict JSON and standard base64 keys. Confirm the actual ID in the extensions manager. The inspect-profile command also reports manifestPresent for recorded absolute unpacked paths.
+
+For live development, start a separate named profile with the dev command. Enable Developer mode in that profile's extensions manager, rebuild the extension, use Reload on its card and refresh affected tabs. The Chrome process can stay open. The launcher does not enable Developer mode automatically. See [the reload and storage checks](../docs/CHROMIUM.md#local-extension-development).

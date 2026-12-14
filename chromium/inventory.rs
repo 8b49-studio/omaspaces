@@ -91,11 +91,65 @@ pub fn inspect(profile: &Path) -> io::Result<Value> {
             let mut item = json!({"id":id,"name":info["manifest"]["name"],"source":source,"disabled":disabled});
             if source == "unpacked" {
                 item["directory"] = info["path"].clone();
+                if let Some(path) = info["path"]
+                    .as_str()
+                    .map(Path::new)
+                    .filter(|p| p.is_absolute())
+                {
+                    item["manifestPresent"] = json!(path.join("manifest.json").is_file());
+                }
             }
             found.insert(id.clone(), item);
         }
     }
     Ok(
         json!({"bookmarks":profile.join("Bookmarks").is_file(),"extensions":found.into_values().collect::<Vec<_>>()}),
+    )
+}
+
+// Mirror components/crx_file/id_util.cc for a Linux manifest or checkout path.
+// Chromium can normalize filesystem aliases, so always label this as a preview.
+pub fn preview(dir: &Path, previous: Option<&str>) -> io::Result<Value> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use sha2::{Digest, Sha256};
+    use std::os::unix::ffi::OsStrExt;
+
+    if previous.is_some_and(|id| !store_id(id)) {
+        return Err(io::Error::other(
+            "expected an extension ID with 32 letters a-p",
+        ));
+    }
+    let file = dir.join("manifest.json");
+    if !file.is_file() {
+        return Err(io::Error::other(format!("missing {}", file.display())));
+    }
+    let manifest = read(&file)?;
+    if !manifest.is_object() {
+        return Err(io::Error::other("expected a manifest object"));
+    }
+    let (digest, source) = match manifest.get("key") {
+        Some(key) => {
+            let encoded = key
+                .as_str()
+                .ok_or_else(|| io::Error::other("expected a manifest key string"))?;
+            let bytes = STANDARD
+                .decode(encoded.split_whitespace().collect::<String>())
+                .map_err(|_| io::Error::other("invalid base64 manifest key"))?;
+            if bytes.is_empty() {
+                return Err(io::Error::other("empty manifest key"));
+            }
+            (Sha256::digest(bytes), "manifest-key")
+        }
+        None => (Sha256::digest(dir.as_os_str().as_bytes()), "path"),
+    };
+    let id: String = digest[..16]
+        .iter()
+        .flat_map(|b| [b >> 4, b & 15])
+        .map(|n| char::from(b'a' + n))
+        .collect();
+    Ok(
+        json!({"directory":dir,"name":manifest["name"],"version":manifest["version"],
+        "predictedId":id,"idSource":source,"previousId":previous,
+        "changed":previous.map(|old|old!=id)}),
     )
 }

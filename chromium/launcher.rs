@@ -80,6 +80,15 @@ fn main() -> io::Result<()> {
             println!("{}", inventory::profiles(&config)?);
             return Ok(());
         }
+        Some("inspect-dev") => {
+            let dir = env::current_dir()?.join(args.next().ok_or(io::ErrorKind::InvalidInput)?);
+            let previous = args.next();
+            if args.next().is_some() {
+                return Err(io::Error::other("expected inspect-dev DIR [PREVIOUS_ID]"));
+            }
+            println!("{}", inventory::preview(&dir, previous.as_deref())?);
+            return Ok(());
+        }
         Some("inspect-profile") => {
             let path = PathBuf::from(args.next().ok_or(io::ErrorKind::InvalidInput)?);
             if args.next().is_some() {
@@ -123,6 +132,9 @@ fn main() -> io::Result<()> {
                     "expected an unpacked extension directory without a comma",
                 ));
             }
+            eprintln!(
+                "For live updates, enable Developer mode in this test profile, reload the extension and refresh the affected tabs."
+            );
             cmd.arg(format!("--load-extension={}", dir.display()))
                 .arg("chrome://extensions/");
         }
@@ -132,7 +144,7 @@ fn main() -> io::Result<()> {
         None => {}
         _ => {
             return Err(io::Error::other(
-                "expected profiles, inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE or a web URL",
+                "expected profiles, inspect-dev DIR [PREVIOUS_ID], inspect-profile DIR, store ID, settings, extensions, dev DIR, tabs LAYOUT, import-bookmarks FILE, export-bookmarks FILE or a web URL",
             ));
         }
     }
