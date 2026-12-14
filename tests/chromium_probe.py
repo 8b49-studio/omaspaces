@@ -54,9 +54,17 @@ def pair(delay=False, direct=False):
         prior = "-"
         for stage in ("fresh", "restart"):
             cmd = [binary, folder, f"http://127.0.0.1:{site.server_port}", prior]
-            proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=20)
+            count = int(env.get("OMA_HANDOFF_ROUNDS", "0"))
+            if stage == "restart" or count == 0:
+                env.pop("OMA_HANDOFF_ROUNDS", None)
+                count = 0
+            proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=60 if count else 20)
             assert proc.returncode == 0, proc.stderr[-1000:]
             rows = list(map(json.loads, proc.stdout.splitlines()))
+            if count:
+                report = rows.pop()
+                assert report["handoffs"] == len(report["activation_us"]) == count
+                print(json.dumps(report), flush=True)
             assert len(rows) == 2
             prior = rows[-1]["token"]
             print(json.dumps(dict(stage=stage, delay=delay, direct=direct, product=rows[0]["product"], first_ms=rows[0]["ms"],
@@ -73,3 +81,4 @@ for index in range(int(os.getenv("ROUNDS", 1))):
         pair(index % 2 != 0)
     else:
         pair("OMA_PROBE_DELAY" in os.environ, direct=True)
+    os.environ.pop("OMA_HANDOFF_ROUNDS", None)

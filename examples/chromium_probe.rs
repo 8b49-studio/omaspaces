@@ -9,6 +9,10 @@ use std::{
 
 #[path = "../src/page.rs"]
 mod page;
+#[path = "../chromium/task_tab.rs"]
+mod task_tab;
+use task_tab::TaskTab;
+
 static WINDOW_START: OnceLock<Instant> = OnceLock::new();
 
 struct Browser(std::process::Child);
@@ -93,19 +97,7 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
         "",
     )
     .unwrap();
-    let target = send(
-        "Target.createTarget",
-        json!({"url":"about:blank","background":true}),
-        "",
-    )
-    .unwrap();
-    let attach = send(
-        "Target.attachToTarget",
-        json!({"targetId":target["targetId"],"flatten":true}),
-        "",
-    )
-    .unwrap();
-    let session = attach["sessionId"].as_str().unwrap();
+    let task = TaskTab::create(&mut send).unwrap();
     let mut previous = prior;
     for i in 0..2 {
         let now = if i == 0 { start } else { Instant::now() };
@@ -116,7 +108,7 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
             "form"
         };
         let url = format!("{origin}/{path}?{token}");
-        let mut transport = |method: &str, params| send(method, params, session);
+        let mut transport = |method: &str, params| task.agent(&mut send, method, params);
         if std::env::var_os("OMA_DIRECT").is_some() {
             page::navigate_direct(&mut transport, &url).unwrap();
         } else {
@@ -143,15 +135,16 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
         run(json!({"op":"fill","arg":field,"value":token}));
         // Force a frame on a newly hidden WebContents before dispatching input.
         if std::env::var_os("NO_FRAME").is_none() {
-            send(
+            task.agent(
+                &mut send,
                 "Page.captureScreenshot",
                 json!({"format":"png","clip":{"x":0,"y":0,"width":1,"height":1,"scale":1}}),
-                session,
             )
             .unwrap();
         }
-        let mut run =
-            |cmd: Value| page::run(&cmd, |method, params| send(method, params, session)).unwrap();
+        let mut run = |cmd: Value| {
+            page::run(&cmd, |method, params| task.agent(&mut send, method, params)).unwrap()
+        };
         run(json!({"op":"click","arg":"button"}));
 
         let receipt = run(json!({"op":"snapshot"}));
@@ -169,12 +162,67 @@ exec "${OMA_CHROMIUM_BIN:-/usr/lib/chromium/chromium}" --ozone-platform=wayland 
         );
         previous = token;
     }
-    send(
-        "Target.closeTarget",
-        json!({"targetId":target["targetId"]}),
-        "",
-    )
-    .unwrap();
+    task.close(&mut send).unwrap();
+    if let Ok(count) = std::env::var("OMA_HANDOFF_ROUNDS") {
+        handoffs(
+            &mut send,
+            &first,
+            front["sessionId"].as_str().unwrap(),
+            count.parse().unwrap(),
+        );
+    }
     send("Browser.close", json!({}), "").unwrap();
     assert!(child.wait().unwrap().success());
+}
+
+fn handoffs(send: &mut task_tab::Transport, home: &Value, front: &str, count: usize) {
+    let mut tabs = [
+        TaskTab::create(send).unwrap(),
+        TaskTab::create(send).unwrap(),
+    ];
+    for (i, tab) in tabs.iter().enumerate() {
+        tab.agent(
+            send,
+            "Runtime.evaluate",
+            json!({"expression":format!("document.body.textContent='task-{i}'")}),
+        )
+        .unwrap();
+    }
+    let mut samples = Vec::new();
+    for index in 0..count {
+        let i = index % 2;
+        let start = Instant::now();
+        tabs[i].hand_off(send).unwrap();
+        samples.push(start.elapsed().as_micros());
+        let blocked = tabs[i].agent(
+            send,
+            "Runtime.evaluate",
+            json!({"expression":"document.body.textContent='unexpected'"}),
+        );
+        assert_eq!(blocked.unwrap_err(), "Under human control");
+        let other = 1 - i;
+        let read = |tab: &TaskTab, send: &mut task_tab::Transport| {
+            page::run(&json!({"op":"snapshot"}), |method, params| {
+                tab.agent(send, method, params)
+            })
+            .unwrap()
+        };
+        assert_eq!(read(&tabs[other], send), format!("task-{other}"));
+        send("Target.activateTarget", json!({"targetId":home}), "").unwrap();
+        assert!(tabs[i].close(send).is_err());
+        assert!(tabs[i].agent(send, "Page.reload", json!({})).is_err());
+        tabs[i].return_control(send).unwrap();
+        let visible = send(
+            "Runtime.evaluate",
+            json!({"expression":"document.visibilityState"}),
+            front,
+        )
+        .unwrap();
+        assert_eq!(visible["result"]["value"], "visible");
+        assert_eq!(read(&tabs[i], send), format!("task-{i}"));
+    }
+    for tab in tabs {
+        tab.close(send).unwrap();
+    }
+    println!("{}", json!({"handoffs":count, "activation_us":samples}));
 }

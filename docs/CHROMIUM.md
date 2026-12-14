@@ -110,3 +110,11 @@ Reproduce with COMPARE_PATH=1 ROUNDS=30 and the absolute control binary passed t
 ### History export baseline
 
 Run `timeout 30 python3 tests/chromium_history.py` after building the downstream launcher. The stock Chromium control visits a loopback page with a Unicode title and closes cleanly. The launcher counts the URL without returning its address in the inventory, exports the summary, refuses to overwrite an existing destination and preserves the source database byte for byte. A separate SQLite fixture checks hidden and local file exclusions and an empty JSON array. This does not test history import or open-tab migration.
+
+### Task tab ownership experiment
+
+The [Rust tab controller](../chromium/task_tab.rs) creates a hidden target and keeps its session across transfers. It suspends agent dispatch before activation. Returning to the original page alone does not release the task. The explicit return operation waits for the task tab to become hidden before allowing more agent calls. Failed attachment closes only the newly created target. Loss of the target does not grant control back.
+
+The [stock Chromium 159 control](chromium-handoff.jsonl) ran 100 alternating handoffs across two background targets on an isolated Wayland output during a concurrent build. Each iteration checked that the selected task rejected a write, that the other task could still take a snapshot, and that agent close and reload calls stayed blocked after switching back to the original foreground tab. Explicit handback restored access to the same page marker. All 100 cycles passed. Activation to document visibility took 5.533 ms median, 9.936 ms nearest-rank p95 and 15.707 ms maximum. This measures a CDP visibility signal. It excludes screen presentation and human response time.
+
+Run `ROUNDS=3 chromium/check.sh /usr/lib/chromium/chromium` for the control. The check runs 100 cycles on the first fresh launch only. Run without the executable argument for the downstream build. The experiment drives the return action programmatically. Native task buttons, takeover during navigation, client reconnect, crash recovery and the full waitForControl contract still need downstream validation.
