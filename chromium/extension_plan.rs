@@ -1,7 +1,11 @@
 // Directory presence is only a preview. Never open a database or enumerate its files.
 use crate::inventory;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, io, path::Path};
+use std::{
+    collections::BTreeMap,
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 fn directory(path: &Path) -> io::Result<bool> {
     match fs::symlink_metadata(path) {
@@ -14,7 +18,7 @@ fn directory(path: &Path) -> io::Result<bool> {
     }
 }
 
-fn storage(profile: &Path, id: &str) -> io::Result<Vec<&'static str>> {
+fn storage_roots(profile: &Path) -> io::Result<Vec<(&'static str, PathBuf)>> {
     let mut found = Vec::new();
     for folder in [
         "Local Extension Settings",
@@ -22,9 +26,16 @@ fn storage(profile: &Path, id: &str) -> io::Result<Vec<&'static str>> {
         "Sync Extension Settings",
     ] {
         let root = profile.join(folder);
-        if !directory(&root)? {
-            continue;
+        if directory(&root)? {
+            found.push((folder, root));
         }
+    }
+    Ok(found)
+}
+
+fn storage(roots: &[(&'static str, PathBuf)], id: &str) -> io::Result<Vec<&'static str>> {
+    let mut found = Vec::new();
+    for &(folder, ref root) in roots {
         let present = if folder == "IndexedDB" {
             let origin = format!("chrome-extension_{id}_0.indexeddb");
             directory(&root.join(format!("{origin}.leveldb")))?
@@ -42,29 +53,42 @@ fn storage(profile: &Path, id: &str) -> io::Result<Vec<&'static str>> {
 pub fn inspect(source: &Path, dest: &Path) -> io::Result<Value> {
     let from = inventory::extensions(source)?;
     let to = inventory::extensions(dest)?;
+    if from.is_empty() {
+        return Ok(json!({"extensions":[]}));
+    }
+    let source_roots = storage_roots(source)?;
+    let destination_roots = storage_roots(dest)?;
     let installed: BTreeMap<_, _> = to
         .iter()
-        .map(|item| (item["id"].as_str().unwrap(), &item["source"]))
+        .map(|item| (item["id"].as_str().unwrap(), item))
         .collect();
     let mut extensions = Vec::new();
     for item in &from {
         let id = item["id"].as_str().unwrap();
         let target = installed.get(id).copied();
-        let src = storage(source, id)?;
-        let dst = storage(dest, id)?;
+        let destination_source = target.and_then(|entry| entry["source"].as_str());
+        let source_version = item["version"].as_str();
+        let destination_version = target.and_then(|entry| entry["version"].as_str());
+        let src = storage(&source_roots, id)?;
+        let dst = storage(&destination_roots, id)?;
         let conflicts: Vec<_> = src.iter().filter(|folder| dst.contains(folder)).collect();
-        let status = match (item["source"].as_str(), target.and_then(Value::as_str)) {
+        let status = match (item["source"].as_str(), destination_source) {
             (Some("managed"), _) | (_, Some("managed")) => "skip-managed",
             (Some("unpacked"), _) | (_, Some("unpacked")) => "skip-unpacked",
             (Some("store"), None) => "not-installed",
-            (Some("store"), Some("store")) if src.is_empty() => "no-data",
-            (Some("store"), Some("store")) if !conflicts.is_empty() => "conflict",
-            (Some("store"), Some("store")) => "ready",
+            (Some("store"), Some("store")) => match (source_version, destination_version) {
+                (None, _) | (_, None) => "version-missing",
+                (Some(a), Some(b)) if a != b => "version-mismatch",
+                _ if src.is_empty() => "no-data",
+                _ if !conflicts.is_empty() => "conflict",
+                _ => "ready",
+            },
             _ => "skip-other",
         };
         extensions.push(json!({
             "id": id, "name": item["name"], "source": item["source"],
-            "destinationSource": target, "status": status,
+            "sourceVersion": source_version, "destinationVersion": destination_version,
+            "destinationSource": destination_source, "status": status,
             "sourceStorage": src, "destinationStorage": dst, "conflicts": conflicts,
         }));
     }
@@ -76,7 +100,6 @@ mod tests {
     use super::*;
     use std::{
         os::unix::fs::symlink,
-        path::PathBuf,
         sync::atomic::{AtomicUsize, Ordering},
     };
 
@@ -107,7 +130,8 @@ mod tests {
         let mut settings = json!({});
         for (index, location) in locations.iter().enumerate() {
             let id = char::from(b'a' + index as u8).to_string().repeat(32);
-            settings[id] = json!({"location": location, "from_webstore": true});
+            settings[id] = json!({"location": location, "from_webstore": true,
+                "manifest": {"version": "1.2.3"}});
         }
         fs::write(
             profile.join("Secure Preferences"),
@@ -161,6 +185,8 @@ mod tests {
         let plan = inspect(&src, &dst).unwrap();
         let row = &plan["extensions"][0];
         assert_eq!(row["status"], "ready");
+        assert_eq!(row["sourceVersion"], "1.2.3");
+        assert_eq!(row["destinationVersion"], "1.2.3");
         assert_eq!(
             row["sourceStorage"],
             json!([
@@ -184,6 +210,55 @@ mod tests {
         assert!(!plan.to_string().contains("private marker"));
         assert_eq!(fs::read(marker).unwrap(), b"private marker");
         assert!(!dst.join(sync).exists());
+    }
+
+    #[test]
+    fn compares_manifest_versions_without_hiding_conflicts() {
+        let (_root, src, dst) = profiles();
+        let id = "a".repeat(32);
+        let local = Path::new("Local Extension Settings").join(&id);
+        fs::create_dir_all(src.join(&local)).unwrap();
+        let write = |profile: &Path, manifest: Value| {
+            let item = json!({"location":1, "from_webstore":true, "manifest":manifest});
+            fs::write(
+                profile.join("Preferences"),
+                json!({"extensions":{"settings":{(id.clone()):item}}}).to_string(),
+            )
+            .unwrap();
+        };
+        let v1 = json!({"version":"1"});
+        for (from, to, expected) in [
+            (v1.clone(), json!({"version":"2"}), "version-mismatch"),
+            (json!({}), v1.clone(), "version-missing"),
+            (v1.clone(), json!({}), "version-missing"),
+            (json!({}), json!({}), "version-missing"),
+        ] {
+            write(&src, from.clone());
+            write(&dst, to.clone());
+            for conflict in [false, true] {
+                if conflict {
+                    fs::create_dir_all(dst.join(&local)).unwrap();
+                }
+                let plan = inspect(&src, &dst).unwrap();
+                let row = &plan["extensions"][0];
+                assert_eq!(row["status"], expected);
+                assert_eq!(row.get("sourceVersion"), Some(&from["version"]));
+                assert_eq!(row.get("destinationVersion"), Some(&to["version"]));
+                if conflict {
+                    assert_eq!(row["conflicts"], json!(["Local Extension Settings"]));
+                    fs::remove_dir(dst.join(&local)).unwrap();
+                } else {
+                    assert_eq!(row["conflicts"], json!([]));
+                }
+            }
+        }
+        write(&src, json!({"version":" "}));
+        write(&dst, json!({"version":1}));
+        let plan = inspect(&src, &dst).unwrap();
+        let row = &plan["extensions"][0];
+        assert_eq!(row["status"], "version-missing");
+        assert!(row["sourceVersion"].is_null());
+        assert!(row["destinationVersion"].is_null());
     }
 
     #[test]

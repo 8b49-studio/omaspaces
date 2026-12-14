@@ -88,7 +88,13 @@ pub fn extensions(profile: &Path) -> io::Result<Vec<Value>> {
                     .as_array()
                     .is_some_and(|r| !r.is_empty())
                 || info["disable_reasons"].as_u64().unwrap_or_default() != 0;
-            let mut item = json!({"id":id,"name":info["manifest"]["name"],"source":source,"disabled":disabled});
+            let version = info["manifest"]["version"]
+                .as_str()
+                .filter(|value| !value.trim().is_empty());
+            let mut item = json!({
+                "id":id, "name":info["manifest"]["name"], "version":version,
+                "source":source, "disabled":disabled
+            });
             if source == "unpacked" {
                 item["directory"] = info["path"].clone();
                 if let Some(path) = info["path"]
